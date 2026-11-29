@@ -21,7 +21,7 @@ import com.example.android.memoization.data.database.wordpairdb.WordPairEntity
         SessionEntity::class, ReviewLogEntity::class, DismissedMatchEntity::class,
         AnkiNoteEntity::class, AnkiCardEntity::class, AnkiRevlogEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true
 )
 abstract class MemoDatabase : RoomDatabase() {
@@ -36,7 +36,7 @@ abstract class MemoDatabase : RoomDatabase() {
          */
         val MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
-            MIGRATION_7_8, MIGRATION_8_9,
+            MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
         )
     }
 }
@@ -326,6 +326,16 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
 val MIGRATION_8_9 = object : Migration(8, 9) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `stack_entity_table` ADD COLUMN `practiceSides` TEXT")
+    }
+}
+
+/**
+ * A stack can choose its own reminders - none, or a schedule of its own; null - every stack so
+ * far - follows the library's notification settings, as all of them did. Additive.
+ */
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `stack_entity_table` ADD COLUMN `reminder` TEXT")
     }
 }
 

@@ -51,16 +51,6 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
-
-        <receiver
-            android:name=".notifications.PostponeBroadcastReceiver"
-            android:exported="false" />
-        <receiver
-            android:name=".notifications.CancelBroadcastReceiver"
-            android:exported="false" />
-        <receiver
-            android:name=".notifications.LearnBroadcastReceiver"
-            android:exported="false" />
         <receiver
             android:name=".notifications.NotificationReceiver"
             android:exported="false" />

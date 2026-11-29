@@ -87,10 +87,16 @@ fun DatastoreChip(modifier: Modifier = Modifier, label: Int, dataStoreKey: Prefe
             dataStore.putValue(dataStoreKey, selected)
         }
     }
-    FilterChip(selected = selected, onClick = { onClick() }, modifier = modifier.padding(0.dp), colors = ChipDefaults.filterChipColors(backgroundColor = Color.LightGray, selectedBackgroundColor = MaterialTheme.colors.primary)) {
+    ToggleChip(label = label, selected = selected, onClick = { onClick() }, modifier = modifier)
+}
+
+/** A chip that is on or off, as the week days of a reminder schedule are. */
+@OptIn(ExperimentalMaterialApi::class)
+@Composable
+fun ToggleChip(modifier: Modifier = Modifier, label: Int, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(selected = selected, onClick = onClick, modifier = modifier.padding(0.dp), colors = ChipDefaults.filterChipColors(backgroundColor = Color.LightGray, selectedBackgroundColor = MaterialTheme.colors.primary)) {
         androidx.compose.material3.Text(stringResource(id = label), color = if (selected) Color.White else Color.Black)
     }
-
 }
 
 @Composable

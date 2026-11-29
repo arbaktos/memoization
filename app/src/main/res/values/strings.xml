@@ -173,4 +173,7 @@
     <string name="reset_progress_text">Every word in the stack becomes new and is learned from scratch. The answer history stays. You can undo the reset right after it.</string>
     <string name="reset">Reset</string>
     <string name="progress_reset">Progress reset</string>
+    <string name="reminder_off">Off</string>
+    <string name="reminder_own">Own schedule</string>
+    <string name="reminder_library_off">off</string>
 </resources>
