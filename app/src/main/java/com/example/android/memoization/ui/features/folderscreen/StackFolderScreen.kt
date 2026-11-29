@@ -24,6 +24,10 @@ import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.draw.shadow
+import com.example.android.memoization.ui.composables.components.reviewUrgency
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,7 +57,6 @@ import com.example.android.memoization.ui.features.stackscreen.WordPairListItem
 import com.example.android.memoization.R
 import com.example.android.memoization.data.model.MemoFolder
 import com.example.android.memoization.data.model.MemoStack
-import com.example.android.memoization.ui.composables.components.FolderListItem
 import com.example.android.memoization.ui.composables.components.StackListItem
 import com.example.android.memoization.ui.composables.components.SwipeToDismiss
 import com.example.android.memoization.ui.composables.dialog.AddStackDialog
@@ -100,13 +103,19 @@ fun StackFolderScreen(
         },
         floatingActionButton = {
             if (folder != null) {
-                AddMenuFab(
-                    colors = colors,
-                    onFolder = null,
-                    onStack = { addingStack = true },
-                    // Always: with no stack picked, a card goes into the folder itself.
-                    onCard = { viewModel.addCard(navController) },
-                )
+                // As on a stack's screen: "+" on top, Study all under it while anything is due.
+                Column(horizontalAlignment = Alignment.End) {
+                    AddMenuFab(
+                        colors = colors,
+                        onFolder = null,
+                        onStack = { addingStack = true },
+                        // Always: with no stack picked, a card goes into the folder itself.
+                        onCard = { viewModel.addCard(navController) },
+                    )
+                    if (folder.hasDue(practice)) {
+                        StudyAllFab(colors, folder.reviewUrgency(practice)) { viewModel.studyAll(navController, ahead = false) }
+                    }
+                }
             }
         },
     ) { padding ->
@@ -116,20 +125,12 @@ fun StackFolderScreen(
         }
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 100.dp),
+            // Room under the last row for the two buttons.
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 168.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(padding),
         ) {
-            item(key = "folder") {
-                FolderListItem(
-                    folder = folder,
-                    libraryPractice = practice,
-                    colors = colors,
-                    onPlay = { ahead -> viewModel.studyAll(navController, ahead) },
-                    asHeader = true,
-                )
-            }
             if (folder.stacks.isEmpty() && folder.ownWords.isEmpty()) {
                 item(key = "empty") {
                     Text(
@@ -235,6 +236,28 @@ fun StackFolderScreen(
             onDismiss = { addingStack = false },
             onStackAdded = { viewModel.addStackAndOpenIt(it, navController) },
         )
+    }
+}
+
+/** Study all, the pill under "+", as bright as the review is urgent. */
+@Composable
+private fun StudyAllFab(colors: StackListColors, urgency: Float, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    val (fill, text) = colors.study(urgency)
+    Row(
+        modifier = Modifier
+            .padding(bottom = 12.dp)
+            .height(56.dp)
+            .shadow(12.dp, shape, ambientColor = colors.fabShadow, spotColor = colors.fabShadow)
+            .clip(shape)
+            .background(fill)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = 18.dp, end = 22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = text, modifier = Modifier.size(18.dp))
+        Text(text = stringResource(R.string.study_all), color = text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
 }
 

@@ -95,11 +95,6 @@ fun FolderListItem(
     libraryPractice: PracticeSides,
     colors: StackListColors,
     modifier: Modifier = Modifier,
-    /**
-     * Off on the folder's own screen, where the card is its summary under the title: no folder
-     * icon, name or pin there, or it reads as a folder inside itself.
-     */
-    asHeader: Boolean = false,
     onPin: () -> Unit = {},
     onPlay: (ahead: Boolean) -> Unit = {},
     onClick: () -> Unit = {},
@@ -117,16 +112,11 @@ fun FolderListItem(
         pinned = folder.pinnedTime != null,
         levels = levels,
         hasDue = hasDue,
-        urgency = folder.allStacks.maxOfOrNull { stack ->
-            val practice = stack.practice(libraryPractice)
-            if (stack.hasDue(practice)) stack.reviewUrgency(practice) else 0f
-        } ?: 0f,
+        urgency = folder.reviewUrgency(libraryPractice),
         studyLabel = R.string.study_all,
         colors = colors,
         modifier = modifier,
-        isFolder = !asHeader,
-        showTitle = !asHeader,
-        pinnable = !asHeader,
+        isFolder = true,
         onPin = onPin,
         onAdd = null,
         onPlay = onPlay,
@@ -146,8 +136,6 @@ private fun LibraryCard(
     colors: StackListColors,
     modifier: Modifier,
     isFolder: Boolean = false,
-    showTitle: Boolean = true,
-    pinnable: Boolean = true,
     onPin: () -> Unit,
     onAdd: (() -> Unit)?,
     onPlay: (ahead: Boolean) -> Unit,
@@ -175,7 +163,7 @@ private fun LibraryCard(
                 )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (showTitle) Text(
+                Text(
                     text = title,
                     color = colors.text,
                     fontSize = 21.sp,
@@ -189,7 +177,7 @@ private fun LibraryCard(
                     fontSize = 14.sp,
                 )
             }
-            if (pinnable) PinToggle(pinned = pinned, colors = colors, onPin = onPin)
+            PinToggle(pinned = pinned, colors = colors, onPin = onPin)
         }
         LevelBars(levels, colors)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -305,3 +293,10 @@ private val LEVEL_LABELS = listOf(
     R.string.stack_level_known,
     R.string.stack_level_learned,
 )
+
+/** As urgent as the folder's most urgent stack (or its own words) with something due. */
+fun MemoFolder.reviewUrgency(libraryPractice: PracticeSides): Float =
+    allStacks.maxOfOrNull { stack ->
+        val practice = stack.practice(libraryPractice)
+        if (stack.hasDue(practice)) stack.reviewUrgency(practice) else 0f
+    } ?: 0f
