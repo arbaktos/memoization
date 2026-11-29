@@ -95,8 +95,11 @@ fun FolderListItem(
     libraryPractice: PracticeSides,
     colors: StackListColors,
     modifier: Modifier = Modifier,
-    /** Off on the folder's own screen, where the card is a header and not a list item. */
-    pinnable: Boolean = true,
+    /**
+     * Off on the folder's own screen, where the card is its summary under the title: no folder
+     * icon, name or pin there, or it reads as a folder inside itself.
+     */
+    asHeader: Boolean = false,
     onPin: () -> Unit = {},
     onPlay: (ahead: Boolean) -> Unit = {},
     onClick: () -> Unit = {},
@@ -121,8 +124,9 @@ fun FolderListItem(
         studyLabel = R.string.study_all,
         colors = colors,
         modifier = modifier,
-        isFolder = true,
-        pinnable = pinnable,
+        isFolder = !asHeader,
+        showTitle = !asHeader,
+        pinnable = !asHeader,
         onPin = onPin,
         onAdd = null,
         onPlay = onPlay,
@@ -142,6 +146,7 @@ private fun LibraryCard(
     colors: StackListColors,
     modifier: Modifier,
     isFolder: Boolean = false,
+    showTitle: Boolean = true,
     pinnable: Boolean = true,
     onPin: () -> Unit,
     onAdd: (() -> Unit)?,
@@ -170,7 +175,7 @@ private fun LibraryCard(
                 )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
+                if (showTitle) Text(
                     text = title,
                     color = colors.text,
                     fontSize = 21.sp,

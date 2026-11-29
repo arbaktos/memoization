@@ -127,7 +127,7 @@ fun StackFolderScreen(
                     libraryPractice = practice,
                     colors = colors,
                     onPlay = { ahead -> viewModel.studyAll(navController, ahead) },
-                    pinnable = false,
+                    asHeader = true,
                 )
             }
             if (folder.stacks.isEmpty() && folder.ownWords.isEmpty()) {
