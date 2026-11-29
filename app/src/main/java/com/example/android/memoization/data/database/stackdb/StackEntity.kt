@@ -23,6 +23,7 @@ data class StackEntity(
     override val tiredAnswersSum: Int = 0,
     override val deletedAt: Long? = null,
     override val practiceSides: String? = null,
+    override val reminder: String? = null,
 ) : BaseStack {
 
     companion object {
@@ -40,6 +41,7 @@ data class StackEntity(
                 tiredAnswersSum = stack.tiredAnswersSum,
                 deletedAt = stack.deletedAt,
                 practiceSides = stack.practiceSides,
+                reminder = stack.reminder,
             )
         }
     }

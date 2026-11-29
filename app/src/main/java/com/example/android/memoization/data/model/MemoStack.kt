@@ -15,6 +15,7 @@ data class MemoStack(
     override val tiredAnswersSum: Int = 0,
     override val deletedAt: Long? = null,
     override val practiceSides: String? = null,
+    override val reminder: String? = null,
 ) : BaseStack, DismissableItem {
 
     /** The stack's own choice, if it has made one; a name no longer known counts as none. */
@@ -22,6 +23,9 @@ data class MemoStack(
 
     /** The sides this stack practises: its own choice, else the library's [library]. */
     fun practice(library: PracticeSides): PracticeSides = ownPractice ?: library
+
+    /** Whether and when this stack reminds the learner: the library's schedule unless it says otherwise. */
+    val ownReminder: StackReminder get() = StackReminder.fromStored(reminder)
 
 
     /** The pairs the learner deleted, the latest first: the stack screen's Deleted section. */

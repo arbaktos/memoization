@@ -27,33 +27,43 @@ fun TimePickerDialog(
     dataStore: DataStore<Preferences>,
     index: Int
 ) {
-
     val scope = rememberCoroutineScope()
-
-    val onDismiss = {
-        dismiss()
-    }
-    val onConfirm = {
-        scope.launch(Dispatchers.IO) {
-            dataStore.apply {
-                putValue(getHourKey(index), timePickerState.hour)
-                putValue(getMinuteKey(index), timePickerState.minute)
+    TimePickerDialog(
+        dismiss = dismiss,
+        timePickerState = timePickerState,
+        onTimePicked = { hour, minute ->
+            scope.launch(Dispatchers.IO) {
+                dataStore.apply {
+                    putValue(getHourKey(index), hour)
+                    putValue(getMinuteKey(index), minute)
+                }
             }
         }
-        dismiss()
-    }
+    )
+}
+
+/** Picks a time of day and hands it to [onTimePicked]; dismissed either way. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TimePickerDialog(
+    dismiss: () -> Unit,
+    timePickerState: TimePickerState,
+    onTimePicked: (hour: Int, minute: Int) -> Unit,
+) {
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = dismiss,
         confirmButton = {
-            TextButton(onClick = { onConfirm() }) {
+            TextButton(onClick = {
+                onTimePicked(timePickerState.hour, timePickerState.minute)
+                dismiss()
+            }) {
                 Text(text = stringResource(id = R.string.ok))
             }
         },
         dismissButton = {
-            TextButton(onClick = { onDismiss() }) {
+            TextButton(onClick = dismiss) {
                 Text(text = stringResource(id = R.string.cancel))
             }
         },
         text = { TimePicker(state = timePickerState) })
-
 }

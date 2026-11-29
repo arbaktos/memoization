@@ -33,6 +33,7 @@ fun StackWithWords.toMemoStack(): MemoStack {
         tiredAnswersSum = this.stack.tiredAnswersSum,
         deletedAt = this.stack.deletedAt,
         practiceSides = this.stack.practiceSides,
+        reminder = this.stack.reminder,
     ).apply {
         words = visibleWords.map { it.toWordPair() }.toMutableList()
         // Deleted, not merely hidden: a copy folded away by a merge has no deletedAt.

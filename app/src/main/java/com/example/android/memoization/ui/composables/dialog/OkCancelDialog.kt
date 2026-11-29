@@ -2,6 +2,8 @@ package com.example.android.memoization.ui.composables.dialog
 
 import android.util.Log
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,7 +32,14 @@ fun OkCancelDialog(
             elevation = 4.dp,
         ) {
             Column {
-                Column (content = content, modifier = Modifier.fillMaxWidth())
+                // Scrolls when a stack's settings outgrow the screen; the buttons stay in view.
+                Column(
+                    content = content,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                )
                 Row {
                     Log.d(TAG, "OkCancelDialog: show ok cancel row")
                     CancelButton(onClick = onCancel)

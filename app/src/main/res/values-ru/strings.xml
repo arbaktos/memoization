@@ -187,4 +187,7 @@
     <string name="reset_progress_text">Все слова стека снова станут новыми и будут учиться с нуля. История ответов сохранится. Отменить сброс можно сразу после него.</string>
     <string name="reset">Сбросить</string>
     <string name="progress_reset">Прогресс сброшен</string>
+    <string name="reminder_off">Выключены</string>
+    <string name="reminder_own">Своё расписание</string>
+    <string name="reminder_library_off">выключены</string>
 </resources>

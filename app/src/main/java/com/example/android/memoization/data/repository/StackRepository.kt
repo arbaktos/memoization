@@ -12,6 +12,11 @@ class StackRepository @Inject constructor(private val memoDao: MemoDao){
         return memoDao.getStacksWithWords()
     }
 
+    /** The stacks' own rows, without their pairs: cheap, and unmoved by answers. */
+    fun getStacks(): Flow<List<StackEntity>> {
+        return memoDao.getStacks()
+    }
+
     fun getStackWithWordsById(stackId: Long): Flow<StackWithWords> {
         return memoDao.getStackWithWordsById(stackId)
     }

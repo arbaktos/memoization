@@ -28,7 +28,4 @@ abstract class UseCaseModule {
     @Binds
     abstract fun bindGetWorPairUseCase(impl: GetWorPairLoadingStateUseCaseImpl): GetWordPairLoadingStateUseCase
 
-    @Binds
-    abstract fun bindHasWordsToRepeatUseCase(impl: HasWordsToRepeatUseCaseImpl): HasWordsToRepeatUseCase
-
 }

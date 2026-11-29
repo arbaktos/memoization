@@ -23,7 +23,6 @@ const val Empty_string = ""
 object NotifConstants {
     const val ALARM_REQUEST_CODE = 367
     const val NOTIFICATION_ID = 1
-    const val NOTIFICATION_ID_LABEL = "notificationId"
 }
 object SettingsDefaults {
     const val MIN_TIMES_A_DAY = 1

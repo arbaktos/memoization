@@ -8,6 +8,10 @@ import androidx.compose.material.Checkbox
 import androidx.compose.material.RadioButton
 import androidx.compose.ui.semantics.Role
 import com.example.android.memoization.data.model.PracticeSides
+import com.example.android.memoization.data.model.ReminderTimes
+import com.example.android.memoization.data.model.StackReminder
+import com.example.android.memoization.ui.features.settings.ReminderTimesEditor
+import com.example.android.memoization.ui.features.settings.summary
 import com.example.android.memoization.ui.features.settings.labelRes
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -88,6 +92,10 @@ fun ModifyStackDialog(
     var practice by rememberSaveable { mutableStateOf(stack?.practiceSides) }
     var resetAnkiProgress by rememberSaveable { mutableStateOf(false) }
     val libraryPractice by stackDialogViewModel.libraryPractice.collectAsStateWithLifecycle()
+    // The stack's own reminders as StackReminder stores them; null follows the library's.
+    var reminderStored by rememberSaveable { mutableStateOf(stack?.reminder) }
+    val reminder = StackReminder.fromStored(reminderStored)
+    val libraryReminder by stackDialogViewModel.libraryReminder.collectAsStateWithLifecycle()
     var fromLanguage by rememberSaveable { mutableStateOf(stack?.fromLanguage) }
     var toLanguage by rememberSaveable { mutableStateOf(stack?.toLanguage) }
     var pickerFor by remember { mutableStateOf<LanguageSlot?>(null) }
@@ -112,11 +120,13 @@ fun ModifyStackDialog(
                 fromLanguage = fromLanguage,
                 toLanguage = toLanguage,
                 practiceSides = practice,
+                reminder = reminderStored,
             ) ?: MemoStack(
                 name = text,
                 fromLanguage = fromLanguage,
                 toLanguage = toLanguage,
                 practiceSides = practice,
+                reminder = reminderStored,
             )
             onConfirm(edited)
             onDismiss()
@@ -162,6 +172,41 @@ fun ModifyStackDialog(
                 label = stringResource(option.labelRes),
                 selected = practice == option.name,
                 onClick = { practice = option.name }
+            )
+        }
+
+        Text(
+            text = stringResource(R.string.notifications),
+            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+        )
+        PracticeChoice(
+            label = stringResource(
+                R.string.practice_as_in_settings,
+                libraryReminder?.summary() ?: stringResource(R.string.reminder_library_off)
+            ),
+            selected = reminder == StackReminder.Library,
+            onClick = { reminderStored = StackReminder.Library.stored() }
+        )
+        PracticeChoice(
+            label = stringResource(R.string.reminder_off),
+            selected = reminder == StackReminder.Off,
+            onClick = { reminderStored = StackReminder.Off.stored() }
+        )
+        PracticeChoice(
+            label = stringResource(R.string.reminder_own),
+            selected = reminder is StackReminder.Own,
+            // An own schedule starts from the library's, so a small change is a small edit.
+            onClick = {
+                if (reminder !is StackReminder.Own) {
+                    reminderStored = StackReminder.Own(libraryReminder ?: ReminderTimes.DEFAULT).stored()
+                }
+            }
+        )
+        if (reminder is StackReminder.Own) {
+            ReminderTimesEditor(
+                times = reminder.times,
+                onChange = { reminderStored = StackReminder.Own(it).stored() },
+                modifier = Modifier.padding(start = 8.dp)
             )
         }
 

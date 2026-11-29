@@ -14,13 +14,19 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.example.android.memoization.data.repository.StackRepository
 import com.example.android.memoization.domain.usecases.GetStacksWithWordsUseCase
+import com.example.android.memoization.notifications.LearnFromReminder
 import com.example.android.memoization.notifications.NotificationScheduler
 import com.example.android.memoization.ui.AppComposable
 import com.example.android.memoization.ui.features.share.StackShortcuts
 import com.example.android.memoization.ui.features.share.sharedWord
 import com.example.android.memoization.ui.features.share.shortcutStackId
 import com.example.android.memoization.utils.LoadingState
+import com.example.android.memoization.utils.NotifConstants
+import androidx.core.app.NotificationManagerCompat
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -41,6 +47,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var getStacksWithWords: GetStacksWithWordsUseCase
 
+    @Inject
+    lateinit var stackRepo: StackRepository
+
     private val requestNotificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -56,12 +65,20 @@ class MainActivity : ComponentActivity() {
         // in named one - a share to a stack of its own, or a shortcut in the launcher.
         val sharedWord = intent?.sharedWord()
         val stackId = intent?.shortcutStackId()
+        // A stack's button on a reminder: straight into a session, once - after a rotation the
+        // restored back stack already has it.
+        val learnStackId = LearnFromReminder.stackIdOf(intent)?.takeIf { savedInstanceState == null }
+        if (learnStackId != null) {
+            // A button, unlike a tap on the notification itself, does not take it away.
+            NotificationManagerCompat.from(this).cancel(NotifConstants.NOTIFICATION_ID)
+        }
 
         setContent {
             AppComposable(
                 preferenceStorage = dataStore,
                 sharedWord = sharedWord,
                 stackId = stackId,
+                learnStackId = learnStackId,
             )
         }
     }
@@ -87,13 +104,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Re-arms the alarm on every launch and whenever a notification setting changes. */
+    /**
+     * Re-arms the alarm on every launch and whenever a notification setting changes - the
+     * library's, or a stack's: its own reminders, or it being deleted or restored.
+     */
     private fun keepReminderInSyncWithSettings() {
+        val stackReminders = stackRepo.getStacks().map { stacks ->
+            stacks.map { Triple(it.stackId, it.reminder, it.isVisible) }
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                dataStore.data.distinctUntilChanged().collect {
-                    notificationScheduler.reschedule()
-                }
+                combine(dataStore.data, stackReminders) { prefs, stacks -> prefs to stacks }
+                    .distinctUntilChanged()
+                    .collect { notificationScheduler.reschedule() }
             }
         }
     }

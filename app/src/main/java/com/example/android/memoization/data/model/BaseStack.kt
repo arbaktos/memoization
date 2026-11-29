@@ -21,4 +21,9 @@ interface BaseStack {
      * See PracticeSides.fromName and MemoStack.practice.
      */
     val practiceSides: String?
+    /**
+     * Whether and when the stack reminds the learner, as StackReminder.stored writes it; null
+     * follows the library's notification settings. See MemoStack.ownReminder.
+     */
+    val reminder: String?
 }

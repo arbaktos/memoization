@@ -365,6 +365,23 @@ class MigrationTest {
     }
 
     @Test
+    fun migration9To10_leavesEveryStackFollowingTheLibrarysReminders() {
+        helper.createDatabase(testDb, 9).use { db ->
+            db.insert("stack_entity_table", 0, ContentValues().apply {
+                put("name", "Serbian"); put("numRep", 0); put("hasWords", 0); put("isVisible", 1)
+                put("tiredSessions", 0); put("tiredAnswersSum", 0); put("practiceSides", "BOTH")
+            })
+        }
+
+        val db = helper.runMigrationsAndValidate(testDb, 10, true, MIGRATION_9_10)
+
+        db.query("SELECT name, practiceSides, reminder FROM stack_entity_table").use {
+            it.moveToFirst()
+            assertEquals("Serbian", it.getString(0)); assertEquals("BOTH", it.getString(1)); assertTrue(it.isNull(2))
+        }
+    }
+
+    @Test
     fun deletingHidesAndNotesWhenAndRestoringBringsItBack() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(
             InstrumentationRegistry.getInstrumentation().targetContext,

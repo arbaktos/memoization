@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.datastore.core.DataStore
@@ -20,12 +21,14 @@ import com.example.android.memoization.utils.NO_STACK_ID
  * picker for it instead of the library, and closes back into that app when the pair is saved.
  * [stackId] is the stack the way in already named - a share straight to one of the stacks the
  * share sheet offers, or a shortcut tapped in the launcher, which opens that stack.
+ * [learnStackId] is a stack picked on a reminder: a session with it opens over the library.
  */
 @Composable
 fun AppComposable(
     preferenceStorage: DataStore<Preferences>,
     sharedWord: String? = null,
     stackId: Long? = null,
+    learnStackId: Long? = null,
 ) {
 
     val navController = rememberNavController()
@@ -43,6 +46,10 @@ fun AppComposable(
             newPairDestination(navController)
             sharedWordDestination(navController)
         }
+    }
+
+    LaunchedEffect(learnStackId) {
+        if (learnStackId != null) navController.navigate(MemorizationDestination(learnStackId))
     }
 
     MemoizationTheme {
