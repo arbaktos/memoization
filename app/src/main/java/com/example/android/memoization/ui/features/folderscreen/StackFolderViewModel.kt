@@ -11,6 +11,9 @@ import com.example.android.memoization.data.model.PracticeSides
 import com.example.android.memoization.data.repository.FolderRepository
 import com.example.android.memoization.data.repository.LearningSettingsRepository
 import com.example.android.memoization.data.repository.StackRepository
+import com.example.android.memoization.data.repository.WordPairRepository
+import com.example.android.memoization.data.model.WordPair
+import com.example.android.memoization.ui.navigateToEditPair
 import com.example.android.memoization.domain.usecases.UpdateStackUseCase
 import com.example.android.memoization.ui.navigateToFolderMemorization
 import com.example.android.memoization.ui.navigateToMemorization
@@ -32,6 +35,7 @@ class StackFolderViewModel @Inject constructor(
     private val folderRepository: FolderRepository,
     private val stackRepository: StackRepository,
     private val updateStack: UpdateStackUseCase,
+    private val wordPairRepository: WordPairRepository,
     learningSettings: LearningSettingsRepository,
 ) : ViewModel() {
 
@@ -64,7 +68,17 @@ class StackFolderViewModel @Inject constructor(
     fun addWord(navController: NavController, stack: MemoStack) =
         navController.navigateToNewPair(stack.stackId, stack.fromLanguage, stack.toLanguage)
 
-    fun addCard(navController: NavController) = navController.navigateToNewPair(NO_STACK_ID, null, null)
+    /** A new card, going into the folder itself unless the learner picks one of its stacks. */
+    fun addCard(navController: NavController) =
+        navController.navigateToNewPair(NO_STACK_ID, null, null, folderId = folderId)
+
+    fun editWord(navController: NavController, pair: WordPair, folder: MemoFolder) =
+        navController.navigateToEditPair(pair.wordPairId, folder.own?.fromLanguage, folder.own?.toLanguage)
+
+    /** The folder's own words are deleted as a stack's are: hidden, and restorable. */
+    fun setWordDeleted(pair: WordPair, deleted: Boolean) {
+        viewModelScope.launch { wordPairRepository.setDeleted(listOf(pair.wordPairId), deleted) }
+    }
 
     /** A stack made here goes into this folder, unless the dialog moved it elsewhere. */
     fun addStackAndOpenIt(stack: MemoStack, navController: NavController) {
@@ -88,6 +102,11 @@ class StackFolderViewModel @Inject constructor(
 
 sealed interface FolderState {
     data object Loading : FolderState
-    data class Shown(val folder: MemoFolder) : FolderState
+    /**
+     * Not a data class on purpose: a stack's words are not part of its equality (MemoStack),
+     * so a folder that only gained a word would equal the one before, and the StateFlow would
+     * drop it as a repeat. Each load is new.
+     */
+    class Shown(val folder: MemoFolder) : FolderState
     data object Gone : FolderState
 }

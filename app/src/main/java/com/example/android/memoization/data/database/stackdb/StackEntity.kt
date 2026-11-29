@@ -25,6 +25,8 @@ data class StackEntity(
     override val practiceSides: String? = null,
     override val reminder: String? = null,
     override val folderId: Long? = null,
+    @ColumnInfo(defaultValue = "0")
+    override val folderOwn: Boolean = false,
 ) : BaseStack {
 
     companion object {
@@ -44,6 +46,7 @@ data class StackEntity(
                 practiceSides = stack.practiceSides,
                 reminder = stack.reminder,
                 folderId = stack.folderId,
+                folderOwn = stack.folderOwn,
             )
         }
     }

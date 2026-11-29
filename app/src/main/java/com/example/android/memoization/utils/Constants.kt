@@ -10,6 +10,7 @@ const val WORD_PAIR_ID = "wordPairId"
 const val FROM_LANGUAGE = "fromLanguage"
 const val TO_LANGUAGE = "toLanguage"
 const val WORD = "word"
+const val FOLDER_ID = "folderId"
 
 /**
  * "No stack named" in a navigation argument: a route argument is a primitive, and a nullable

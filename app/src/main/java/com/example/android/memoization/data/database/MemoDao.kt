@@ -65,6 +65,10 @@ interface MemoDao {
     @Query("SELECT * FROM folder_table WHERE folderId = :folderId")
     fun getFolderById(folderId: Long): Flow<FolderEntity?>
 
+    /** The stack holding the folder's own words, if it has any yet. */
+    @Query("SELECT stackId FROM stack_entity_table WHERE folderId = :folderId AND folderOwn = 1 AND deletedAt IS NULL LIMIT 1")
+    suspend fun ownStackOf(folderId: Long): Long?
+
     /** A live folder of this name, for an Anki import to put another deck of it into. */
     @Query("SELECT folderId FROM folder_table WHERE name = :name AND deletedAt IS NULL LIMIT 1")
     suspend fun liveFolderNamed(name: String): Long?

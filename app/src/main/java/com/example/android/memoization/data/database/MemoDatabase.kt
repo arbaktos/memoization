@@ -349,8 +349,9 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
 /**
  * Folders of stacks, one level deep, and sessions that study a whole folder. Stacks made from
  * nested Anki decks are put into folders, as an import makes them from here on (AnkiFolders):
- * "Испанский · Глаголы" becomes "Глаголы" in the folder "Испанский". A stack is renamed only if
- * it still has the name the import gave it. Pairs, sides and the log are not touched.
+ * "Испанский · Глаголы" becomes "Глаголы" in the folder "Испанский", and the cards of the deck
+ * "Испанский" itself become the folder's own words (StackEntity.folderOwn). A stack is renamed
+ * only if it still has the name the import gave it. Pairs, sides and the log are not touched.
  */
 val MIGRATION_10_11 = object : Migration(10, 11) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -367,6 +368,7 @@ val MIGRATION_10_11 = object : Migration(10, 11) {
             """.trimIndent()
         )
         db.execSQL("ALTER TABLE `stack_entity_table` ADD COLUMN `folderId` INTEGER")
+        db.execSQL("ALTER TABLE `stack_entity_table` ADD COLUMN `folderOwn` INTEGER NOT NULL DEFAULT 0")
         db.execSQL("ALTER TABLE `session_table` ADD COLUMN `folderId` INTEGER")
 
         // Each stack once, with the deck most of its notes came from.
@@ -386,7 +388,11 @@ val MIGRATION_10_11 = object : Migration(10, 11) {
             val folderId = folderIds.getOrPut(folder) {
                 db.insert("folder_table", SQLiteDatabase.CONFLICT_ABORT, ContentValues().apply { put("name", folder) })
             }
-            db.execSQL("UPDATE stack_entity_table SET folderId = ? WHERE stackId = ?", arrayOf<Any>(folderId, stackId))
+            val own = if (AnkiFolders.isFolderOwn(deck, allDecks)) 1 else 0
+            db.execSQL(
+                "UPDATE stack_entity_table SET folderId = ?, folderOwn = ? WHERE stackId = ?",
+                arrayOf<Any>(folderId, own, stackId)
+            )
             db.execSQL(
                 "UPDATE stack_entity_table SET name = ? WHERE stackId = ? AND name = ?",
                 arrayOf<Any>(AnkiFolders.nameInFolder(deck), stackId, AnkiFormat.stackName(deck))

@@ -210,4 +210,6 @@
         <item quantity="other">%d колоды</item>
     </plurals>
     <string name="add_menu_folder">Папка</string>
+    <string name="folder_own_words">Слова в папке · %d</string>
+    <string name="in_folder_itself">%s · в саму папку</string>
 </resources>

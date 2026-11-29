@@ -15,7 +15,11 @@ import com.example.android.memoization.utils.Default_folder_ID
 import com.example.android.memoization.utils.FROM_LANGUAGE
 import com.example.android.memoization.utils.LoadingState
 import com.example.android.memoization.utils.STACK_ID
+import com.example.android.memoization.utils.FOLDER_ID
 import com.example.android.memoization.utils.NO_STACK_ID
+import com.example.android.memoization.utils.NO_FOLDER_ID
+import com.example.android.memoization.data.model.MemoFolder
+import kotlinx.coroutines.flow.onEach
 import com.example.android.memoization.data.repository.FolderRepository
 import com.example.android.memoization.utils.TO_LANGUAGE
 import com.example.android.memoization.utils.WORD
@@ -53,7 +57,7 @@ class AddNewPairViewModel @Inject constructor(
     private val drafts: WordDraftRepository,
     private val getWordPairLoadingState: GetWordPairLoadingStateUseCase,
     getStackUseCase: GetStackUseCase,
-    folderRepository: FolderRepository,
+    private val folderRepository: FolderRepository,
 ) : BaseViewModel<LoadingState<WordPair>>() {
 
     // EditPairDestination carries a word pair id, NewPairDestination carries a stack id
@@ -131,25 +135,56 @@ class AddNewPairViewModel @Inject constructor(
     /** Known at once when adding; when editing, once the pair is loaded; picked, from "+". */
     private val stackId = MutableStateFlow<Long?>(savedStateHandle.get<Long>(STACK_ID)?.takeIf { it != NO_STACK_ID })
 
-    /** A card needs a stack to go into, as well as both its sides. */
-    val canSave: StateFlow<Boolean> = combine(_word, _meaning, stackId) { word, meaning, stack ->
-        word.isNotBlank() && meaning.isNotBlank() && stack != null
+    /**
+     * Where a card can go: a stack, named with its folder ("Испанский · Глаголы"), or a folder
+     * itself ([folder] set), whose own words it joins - [stackId] is null until it has any.
+     */
+    data class StackChoice(
+        val stackId: Long?,
+        val label: String,
+        val fromLanguage: String?,
+        val toLanguage: String?,
+        val folder: MemoFolder? = null,
+    )
+
+    /** What the learner picked, from "+"; the screen names it in the picker row. */
+    private val _picked = MutableStateFlow<StackChoice?>(null)
+    val picked: StateFlow<StackChoice?> = _picked.asStateFlow()
+
+    /** A card needs somewhere to go, as well as both its sides. */
+    val canSave: StateFlow<Boolean> = combine(_word, _meaning, stackId, _picked) { word, meaning, stack, picked ->
+        word.isNotBlank() && meaning.isNotBlank() && (stack != null || picked?.folder != null)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    /** A stack a card can go into, named with its folder: "Испанский · Глаголы". */
-    data class StackChoice(val stackId: Long, val label: String, val fromLanguage: String?, val toLanguage: String?)
+    /** The folder a card from a folder's screen starts in. */
+    private var startFolderId: Long? = savedStateHandle.get<Long>(FOLDER_ID)?.takeIf { it != NO_FOLDER_ID }
 
-    /** Every stack not deleted, folders' first, for [picksStack]; empty otherwise. */
+    /** Made from a folder's screen: the folder itself is picked already. */
+    val startsInFolder: Boolean = startFolderId != null
+
+    /**
+     * Each folder itself, then its stacks, then the stacks in the root, for [picksStack]; empty
+     * otherwise. A folder itself takes the languages of its own words, or of its first stack
+     * that names both.
+     */
     val stackChoices: StateFlow<List<StackChoice>> =
         (if (picksStack) folderRepository.library() else emptyFlow())
             .map { library ->
                 library.folders.flatMap { folder ->
-                    folder.stacks.map { StackChoice(it.stackId, "${folder.name} · ${it.name}", it.fromLanguage, it.toLanguage) }
+                    val langs = folder.own ?: folder.stacks.firstOrNull { it.fromLanguage != null && it.toLanguage != null }
+                    listOf(StackChoice(folder.own?.stackId, folder.name, langs?.fromLanguage, langs?.toLanguage, folder)) +
+                        folder.stacks.map { StackChoice(it.stackId, "${folder.name} · ${it.name}", it.fromLanguage, it.toLanguage) }
                 } + library.rootStacks.map { StackChoice(it.stackId, it.name, it.fromLanguage, it.toLanguage) }
+            }
+            .onEach { choices ->
+                val start = startFolderId ?: return@onEach
+                choices.firstOrNull { it.folder?.folderId == start }?.let { onStackPicked(it) }
+                startFolderId = null
             }
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     fun onStackPicked(choice: StackChoice) {
+        _picked.value = choice
         stackId.value = choice.stackId
         languages.value = choice.fromLanguage to choice.toLanguage
     }
@@ -223,6 +258,8 @@ class AddNewPairViewModel @Inject constructor(
 
     /** Saves the pair; the caller waits for it before leaving the screen. */
     suspend fun save() {
+        // The folder's first own word makes the stack its own words are kept in.
+        if (stackId.value == null) _picked.value?.folder?.let { stackId.value = folderRepository.ownStack(it) }
         val pair = currentWordPair?.copy(word1 = _word.value, word2 = _meaning.value)
             ?: WordPair(parentStackId = stackId.value ?: Default_folder_ID, word1 = _word.value, word2 = _meaning.value)
         if (editMode) repo.updateWordPairInDb(pair) else repo.insertWordPair(pair)

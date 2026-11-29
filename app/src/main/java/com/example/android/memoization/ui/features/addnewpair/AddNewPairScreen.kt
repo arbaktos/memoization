@@ -118,6 +118,7 @@ fun AddNewPairScreen(
     val stackName by viewModel.stackName.collectAsStateWithLifecycle()
     val languages by viewModel.fieldLanguages.collectAsStateWithLifecycle()
     val stackChoices by viewModel.stackChoices.collectAsStateWithLifecycle()
+    val picked by viewModel.picked.collectAsStateWithLifecycle()
     var pickingStack by rememberSaveable { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
@@ -157,7 +158,9 @@ fun AddNewPairScreen(
     LaunchedEffect(Unit) {
         // A shared word is already in; the cursor belongs in the field still empty.
         // From "+", the stack comes first: the picker opens before anything is typed.
-        if (viewModel.picksStack) pickingStack = true
+        // A card from a folder's screen already has its place: the folder itself.
+        if (viewModel.picksStack && !viewModel.startsInFolder) pickingStack = true
+        else if (viewModel.picksStack) wordFocus.requestFocus()
         else if (viewModel.sharedWord != null) meaningFocus.requestFocus() else wordFocus.requestFocus()
     }
 
@@ -181,7 +184,7 @@ fun AddNewPairScreen(
                 onClose = close,
             )
             if (viewModel.picksStack) {
-                StackPickerRow(stackName = stackName, colors = colors, onClick = { pickingStack = true })
+                StackPickerRow(stackName = picked?.let { choiceLabel(it) }, colors = colors, onClick = { pickingStack = true })
             }
             Column(
                 modifier = Modifier
@@ -236,7 +239,7 @@ fun AddNewPairScreen(
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 stackChoices.forEach { choice ->
                     Text(
-                        text = choice.label,
+                        text = choiceLabel(choice),
                         fontSize = 16.sp,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -252,6 +255,11 @@ fun AddNewPairScreen(
         }
     }
 }
+
+/** A stack by its name; a folder itself says so, as its words are not a stack's. */
+@Composable
+private fun choiceLabel(choice: AddNewPairViewModel.StackChoice): String =
+    if (choice.folder != null) stringResource(R.string.in_folder_itself, choice.label) else choice.label
 
 /** Which stack the new card goes into, from "+": tap to choose another. */
 @Composable

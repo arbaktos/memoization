@@ -105,15 +105,19 @@ class AnkiImporter @Inject constructor(
                                         memoDao.liveFolderNamed(name) ?: memoDao.insertFolder(FolderEntity(name = name))
                                     }
                                 }
-                                memoDao.insertStack(
-                                    StackEntity(
-                                        name = if (folder != null) AnkiFolders.nameInFolder(deckName)
-                                        else AnkiFormat.stackName(deckName),
-                                        hasWords = true,
-                                        practiceSides = practiceSides,
-                                        folderId = folderId,
+                                val own = AnkiFolders.isFolderOwn(deckName, allDecks)
+                                // The folder's own words go into the one stack it keeps them in.
+                                (if (own && folderId != null) memoDao.ownStackOf(folderId) else null)
+                                    ?: memoDao.insertStack(
+                                        StackEntity(
+                                            name = if (folder != null) AnkiFolders.nameInFolder(deckName)
+                                            else AnkiFormat.stackName(deckName),
+                                            hasWords = true,
+                                            practiceSides = practiceSides,
+                                            folderId = folderId,
+                                            folderOwn = own,
+                                        )
                                     )
-                                )
                             }
                         }
                         val id = memoDao.insertWordPair(

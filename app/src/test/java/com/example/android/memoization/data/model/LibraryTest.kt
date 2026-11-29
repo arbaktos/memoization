@@ -10,10 +10,26 @@ class LibraryTest {
     private val spanish = FolderEntity(folderId = 1, name = "Испанский")
     private val gone = FolderEntity(folderId = 2, name = "Старое", deletedAt = 100)
 
-    private fun stack(id: Long, folderId: Long? = null, pinned: Long? = null, deletedAt: Long? = null) = MemoStack(
+    private fun stack(
+        id: Long, folderId: Long? = null, pinned: Long? = null, deletedAt: Long? = null, own: Boolean = false,
+    ) = MemoStack(
         name = "s$id", stackId = id, folderId = folderId, pinnedTime = pinned,
-        deletedAt = deletedAt, isVisible = deletedAt == null,
+        deletedAt = deletedAt, isVisible = deletedAt == null, folderOwn = own,
     )
+
+    @Test
+    fun `the folder's own words are not one of its stacks, but count with them`() {
+        val own = stack(3, folderId = 1, own = true).apply {
+            words = mutableListOf(WordPair(parentStackId = 3, word1 = "a", word2 = "b", wordPairId = 1))
+        }
+        val library = Library.of(listOf(spanish), listOf(stack(1, folderId = 1), own))
+
+        val folder = library.folders.single()
+        assertEquals(listOf(1L), folder.stacks.map { it.stackId })
+        assertEquals(3L, folder.own?.stackId)
+        assertEquals(listOf(1L, 3L), folder.allStacks.map { it.stackId })
+        assertEquals(1, folder.wordCount)
+    }
 
     @Test
     fun `stacks sit in their folder, the rest in the root`() {

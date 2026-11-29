@@ -100,7 +100,7 @@ class MemoizationViewModel @Inject constructor(
             val library = learningSettings.practiceSides.first()
             val (batch, offerStopFrom) = if (folderId != null) {
                 val folder = folderRepository.folder(folderId).first()
-                val stacks = folder?.stacks.orEmpty()
+                val stacks = folder?.allStacks.orEmpty()
                 stacks.folderSessionSides(library, ahead) to (folder?.stamina ?: Stamina()).offerFrom
             } else {
                 val stack = getStackUseCase(stackId)

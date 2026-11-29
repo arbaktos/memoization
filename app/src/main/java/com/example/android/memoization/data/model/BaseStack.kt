@@ -28,4 +28,9 @@ interface BaseStack {
     val reminder: String?
     /** The folder the stack is in; null for the library's root. See FolderEntity. */
     val folderId: Long?
+    /**
+     * The folder's own words: pairs that sit in the folder itself rather than in one of its
+     * stacks, kept in this stack so they schedule like any other. Never shown as a stack.
+     */
+    val folderOwn: Boolean
 }

@@ -2,6 +2,7 @@ package com.example.android.memoization.data.repository
 
 import com.example.android.memoization.data.database.MemoDao
 import com.example.android.memoization.data.database.folderdb.FolderEntity
+import com.example.android.memoization.data.database.stackdb.StackEntity
 import com.example.android.memoization.data.database.stackdb.toMemoStack
 import com.example.android.memoization.data.model.Library
 import com.example.android.memoization.data.model.MemoFolder
@@ -35,7 +36,28 @@ class FolderRepository @Inject constructor(private val memoDao: MemoDao) {
 
     suspend fun createFolder(name: String): Long = memoDao.insertFolder(FolderEntity(name = name))
 
-    suspend fun rename(folderId: Long, name: String) = memoDao.renameFolder(folderId, name)
+    /** The own words' stack goes by the folder's name too: it shows in the root if the folder is deleted. */
+    suspend fun rename(folderId: Long, name: String) {
+        memoDao.renameFolder(folderId, name)
+        memoDao.ownStackOf(folderId)?.let { id -> memoDao.updateStack(memoDao.getStackById(id).copy(name = name)) }
+    }
+
+    /**
+     * The stack the folder keeps its own words in, made with its first word. It takes the
+     * languages of the folder's first stack that names both, for translation and keyboards.
+     */
+    suspend fun ownStack(folder: MemoFolder): Long = memoDao.ownStackOf(folder.folderId) ?: run {
+        val languages = folder.stacks.firstOrNull { it.fromLanguage != null && it.toLanguage != null }
+        memoDao.insertStack(
+            StackEntity(
+                name = folder.name,
+                folderId = folder.folderId,
+                folderOwn = true,
+                fromLanguage = languages?.fromLanguage,
+                toLanguage = languages?.toLanguage,
+            )
+        )
+    }
 
     suspend fun setPinned(folderId: Long, pinned: Boolean) =
         memoDao.setFolderPinned(folderId, if (pinned) System.currentTimeMillis() else null)

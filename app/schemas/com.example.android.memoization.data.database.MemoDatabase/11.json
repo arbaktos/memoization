@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 11,
-    "identityHash": "82d11a85088ca8c53b87cda814d2fb12",
+    "identityHash": "58aa93412b13b10851691df7da54b983",
     "entities": [
       {
         "tableName": "stack_entity_table",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`name` TEXT NOT NULL, `numRep` INTEGER NOT NULL, `stackId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `hasWords` INTEGER NOT NULL, `isVisible` INTEGER NOT NULL, `fromLanguage` TEXT, `toLanguage` TEXT, `pinnedTime` INTEGER, `tiredSessions` INTEGER NOT NULL DEFAULT 0, `tiredAnswersSum` INTEGER NOT NULL DEFAULT 0, `deletedAt` INTEGER, `practiceSides` TEXT, `reminder` TEXT, `folderId` INTEGER)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`name` TEXT NOT NULL, `numRep` INTEGER NOT NULL, `stackId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `hasWords` INTEGER NOT NULL, `isVisible` INTEGER NOT NULL, `fromLanguage` TEXT, `toLanguage` TEXT, `pinnedTime` INTEGER, `tiredSessions` INTEGER NOT NULL DEFAULT 0, `tiredAnswersSum` INTEGER NOT NULL DEFAULT 0, `deletedAt` INTEGER, `practiceSides` TEXT, `reminder` TEXT, `folderId` INTEGER, `folderOwn` INTEGER NOT NULL DEFAULT 0)",
         "fields": [
           {
             "fieldPath": "name",
@@ -93,6 +93,13 @@
             "columnName": "folderId",
             "affinity": "INTEGER",
             "notNull": false
+          },
+          {
+            "fieldPath": "folderOwn",
+            "columnName": "folderOwn",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
           }
         ],
         "primaryKey": {
@@ -805,7 +812,7 @@
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '82d11a85088ca8c53b87cda814d2fb12')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '58aa93412b13b10851691df7da54b983')"
     ]
   }
 }

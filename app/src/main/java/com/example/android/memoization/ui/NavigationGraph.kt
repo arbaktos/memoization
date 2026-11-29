@@ -34,6 +34,11 @@ internal data class NewPairDestination(
     val toLanguage: String? = null,
     /** Filled in when the pair starts from a word shared in from another app. */
     val word: String? = null,
+    /**
+     * With [stackId] NO_STACK_ID, the stack is picked on the card screen; a card made from a
+     * folder's screen starts in that folder's own words.
+     */
+    val folderId: Long = NO_FOLDER_ID,
 ) : MemoDestination
 
 @Serializable

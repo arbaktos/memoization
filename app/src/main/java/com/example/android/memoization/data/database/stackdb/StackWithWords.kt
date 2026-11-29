@@ -35,6 +35,7 @@ fun StackWithWords.toMemoStack(): MemoStack {
         practiceSides = this.stack.practiceSides,
         reminder = this.stack.reminder,
         folderId = this.stack.folderId,
+        folderOwn = this.stack.folderOwn,
     ).apply {
         words = visibleWords.map { it.toWordPair() }.toMutableList()
         // Deleted, not merely hidden: a copy folded away by a merge has no deletedAt.

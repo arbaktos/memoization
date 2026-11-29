@@ -102,7 +102,7 @@ fun FolderListItem(
     onClick: () -> Unit = {},
 ) {
     val hasDue = folder.hasDue(libraryPractice)
-    val levels = folder.stacks.map { it.levels(it.practice(libraryPractice)) }
+    val levels = folder.allStacks.map { it.levels(it.practice(libraryPractice)) }
         .fold(StackLevels(0, 0, 0, 0)) { a, b ->
             StackLevels(a.new + b.new, a.learning + b.learning, a.known + b.known, a.learned + b.learned)
         }
@@ -114,7 +114,7 @@ fun FolderListItem(
         pinned = folder.pinnedTime != null,
         levels = levels,
         hasDue = hasDue,
-        urgency = folder.stacks.maxOfOrNull { stack ->
+        urgency = folder.allStacks.maxOfOrNull { stack ->
             val practice = stack.practice(libraryPractice)
             if (stack.hasDue(practice)) stack.reviewUrgency(practice) else 0f
         } ?: 0f,

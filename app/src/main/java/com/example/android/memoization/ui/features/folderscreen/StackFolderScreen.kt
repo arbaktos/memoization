@@ -45,6 +45,11 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import androidx.compose.runtime.remember
+import com.example.android.memoization.ui.composables.components.DeletedRow
+import com.example.android.memoization.ui.composables.components.SwipeToReveal
+import com.example.android.memoization.ui.composables.components.deletedSection
+import com.example.android.memoization.ui.features.stackscreen.WordPairListItem
 import com.example.android.memoization.R
 import com.example.android.memoization.data.model.MemoFolder
 import com.example.android.memoization.data.model.MemoStack
@@ -73,6 +78,8 @@ fun StackFolderScreen(
     val context = LocalContext.current
     var renaming by rememberSaveable { mutableStateOf(false) }
     var addingStack by rememberSaveable { mutableStateOf(false) }
+    // One word row open at a time, as on a stack's screen.
+    var openWordId by remember { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(state) {
         if (state == FolderState.Gone) navController.popBackStack()
@@ -97,7 +104,8 @@ fun StackFolderScreen(
                     colors = colors,
                     onFolder = null,
                     onStack = { addingStack = true },
-                    onCard = { viewModel.addCard(navController) }.takeIf { folder.stacks.isNotEmpty() },
+                    // Always: with no stack picked, a card goes into the folder itself.
+                    onCard = { viewModel.addCard(navController) },
                 )
             }
         },
@@ -122,7 +130,7 @@ fun StackFolderScreen(
                     pinnable = false,
                 )
             }
-            if (folder.stacks.isEmpty()) {
+            if (folder.stacks.isEmpty() && folder.ownWords.isEmpty()) {
                 item(key = "empty") {
                     Text(
                         text = stringResource(R.string.folder_empty),
@@ -156,6 +164,58 @@ fun StackFolderScreen(
                             }
                         }
                     },
+                )
+            }
+            // The folder's own words, after its stacks.
+            val own = folder.own
+            if (own != null && folder.ownWords.isNotEmpty()) {
+                item(key = "own-header") {
+                    Text(
+                        text = stringResource(R.string.folder_own_words, folder.ownWords.size),
+                        color = colors.secondaryText,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 4.dp, top = 12.dp),
+                    )
+                }
+                items(folder.ownWords, key = { "word-${it.wordPairId}" }) { pair ->
+                    val id = pair.wordPairId
+                    SwipeToReveal(
+                        open = openWordId == id,
+                        onOpenChange = { open -> openWordId = if (open) id else openWordId.takeUnless { it == id } },
+                        onSwipeStart = { if (openWordId != id) openWordId = null },
+                        onDelete = {
+                            openWordId = null
+                            viewModel.setWordDeleted(pair, deleted = true)
+                            scope.launch {
+                                scaffoldState.snackbarHostState.currentSnackbarData?.dismiss()
+                                val result = scaffoldState.snackbarHostState.showSnackbar(
+                                    context.getString(R.string.word_deleted, pair.word1),
+                                    actionLabel = context.getString(R.string.undo),
+                                )
+                                if (result == SnackbarResult.ActionPerformed) viewModel.setWordDeleted(pair, deleted = false)
+                            }
+                        },
+                        colors = colors,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth().animateItem(),
+                    ) {
+                        WordPairListItem(
+                            wordPair = pair,
+                            practice = own.practice(practice),
+                            colors = colors,
+                            onClick = { viewModel.editWord(navController, pair, folder) },
+                        )
+                    }
+                }
+            }
+            deletedSection("folder-${folder.folderId}", own?.deletedWords.orEmpty(), itemKey = { it.wordPairId }, colors = colors) { pair ->
+                DeletedRow(
+                    title = pair.word1,
+                    caption = pair.word2,
+                    colors = colors,
+                    onRestore = { viewModel.setWordDeleted(pair, deleted = false) },
+                    modifier = Modifier.animateItem(),
                 )
             }
         }

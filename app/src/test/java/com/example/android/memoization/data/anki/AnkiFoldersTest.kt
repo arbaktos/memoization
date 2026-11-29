@@ -2,6 +2,8 @@ package com.example.android.memoization.data.anki
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AnkiFoldersTest {
@@ -17,9 +19,11 @@ class AnkiFoldersTest {
     }
 
     @Test
-    fun `a top deck with decks under it joins their folder under its own name`() {
+    fun `a top deck with decks under it is the folder itself, its cards the folder's own words`() {
         assertEquals("Испанский", AnkiFolders.folderOf("Испанский", decks))
-        assertEquals("Испанский", AnkiFolders.nameInFolder("Испанский"))
+        assertTrue(AnkiFolders.isFolderOwn("Испанский", decks))
+        assertFalse(AnkiFolders.isFolderOwn("Испанский::Глаголы", decks))
+        assertFalse(AnkiFolders.isFolderOwn("Сербский", decks))
     }
 
     @Test

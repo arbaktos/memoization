@@ -194,4 +194,6 @@
         <item quantity="other">%d stacks</item>
     </plurals>
     <string name="add_menu_folder">Folder</string>
+    <string name="folder_own_words">Words in the folder · %d</string>
+    <string name="in_folder_itself">%s · in the folder itself</string>
 </resources>

@@ -410,6 +410,10 @@ class MigrationTest {
         db.query("SELECT folderId, name FROM folder_table").use {
             assertEquals(1, it.count); it.moveToFirst(); assertEquals("Испанский", it.getString(1))
         }
+        db.query("SELECT stackId FROM stack_entity_table WHERE folderOwn = 1").use {
+            // The deck "Испанский" itself: its cards are the folder's own words.
+            assertEquals(1, it.count); it.moveToFirst(); assertEquals(1L, it.getLong(0))
+        }
         db.query("SELECT stackId, name, folderId FROM stack_entity_table ORDER BY stackId").use {
             val rows = generateSequence { if (it.moveToNext()) Triple(it.getLong(0), it.getString(1), if (it.isNull(2)) null else it.getLong(2)) else null }.toList()
             val folder = rows.first().third

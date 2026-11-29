@@ -15,8 +15,9 @@ fun NavController.navigateToNewPair(
     stackId: Long,
     fromLanguage: String?,
     toLanguage: String?,
+    folderId: Long = com.example.android.memoization.utils.NO_FOLDER_ID,
 ) {
-    navigate(route = NewPairDestination(stackId, fromLanguage, toLanguage))
+    navigate(route = NewPairDestination(stackId, fromLanguage, toLanguage, folderId = folderId))
 }
 
 /**
