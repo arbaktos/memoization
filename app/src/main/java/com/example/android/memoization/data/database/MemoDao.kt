@@ -2,6 +2,7 @@ package com.example.android.memoization.data.database
 
 import androidx.room.*
 import com.example.android.memoization.data.database.dismisseddb.DismissedMatchEntity
+import com.example.android.memoization.data.database.folderdb.FolderEntity
 import com.example.android.memoization.data.database.logdb.ReviewLogEntity
 import com.example.android.memoization.data.database.logdb.SessionEntity
 import com.example.android.memoization.data.database.logdb.StackLastSession
@@ -49,6 +50,41 @@ interface MemoDao {
             "tiredAnswersSum = tiredAnswersSum + :answers WHERE stackId = :stackId"
     )
     suspend fun recordStoppedAt(stackId: Long, answers: Int)
+
+    /** Into [folderId], or out to the library's root with null. */
+    @Query("UPDATE stack_entity_table SET folderId = :folderId WHERE stackId = :stackId")
+    suspend fun setStackFolder(stackId: Long, folderId: Long?)
+
+    //folders
+    @Insert
+    suspend fun insertFolder(folder: FolderEntity): Long
+
+    @Query("SELECT * FROM folder_table")
+    fun getFolders(): Flow<List<FolderEntity>>
+
+    @Query("SELECT * FROM folder_table WHERE folderId = :folderId")
+    fun getFolderById(folderId: Long): Flow<FolderEntity?>
+
+    /** A live folder of this name, for an Anki import to put another deck of it into. */
+    @Query("SELECT folderId FROM folder_table WHERE name = :name AND deletedAt IS NULL LIMIT 1")
+    suspend fun liveFolderNamed(name: String): Long?
+
+    @Query("UPDATE folder_table SET name = :name WHERE folderId = :folderId")
+    suspend fun renameFolder(folderId: Long, name: String)
+
+    @Query("UPDATE folder_table SET pinnedTime = :pinnedTime WHERE folderId = :folderId")
+    suspend fun setFolderPinned(folderId: Long, pinnedTime: Long?)
+
+    /** Deleting hides the folder and notes when; its stacks stay where they are. Null restores. */
+    @Query("UPDATE folder_table SET deletedAt = :deletedAt WHERE folderId = :folderId")
+    suspend fun setFolderDeleted(folderId: Long, deletedAt: Long?)
+
+    /** One more "Enough for today" on the whole folder; see Stamina. */
+    @Query(
+        "UPDATE folder_table SET tiredSessions = tiredSessions + 1, " +
+            "tiredAnswersSum = tiredAnswersSum + :answers WHERE folderId = :folderId"
+    )
+    suspend fun recordFolderStoppedAt(folderId: Long, answers: Int)
 
     //words
     @Insert

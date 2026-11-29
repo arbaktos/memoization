@@ -1,0 +1,218 @@
+package com.example.android.memoization.ui.features.folderscreen
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.DropdownMenu
+import androidx.compose.material.DropdownMenuItem
+import androidx.compose.material.Icon
+import androidx.compose.material.IconButton
+import androidx.compose.material.LinearProgressIndicator
+import androidx.compose.material.Scaffold
+import androidx.compose.material.SnackbarResult
+import androidx.compose.material.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.rememberScaffoldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
+import com.example.android.memoization.R
+import com.example.android.memoization.data.model.MemoFolder
+import com.example.android.memoization.data.model.MemoStack
+import com.example.android.memoization.ui.composables.components.FolderListItem
+import com.example.android.memoization.ui.composables.components.StackListItem
+import com.example.android.memoization.ui.composables.components.SwipeToDismiss
+import com.example.android.memoization.ui.composables.dialog.AddStackDialog
+import kotlinx.coroutines.launch
+
+/**
+ * One folder (opened from its card in the library): the folder's own card on top, with Study
+ * all, then its stacks as the library shows them. The menu renames or deletes the folder; a
+ * deleted folder's stacks go back to the library's root, and the folder waits in its Deleted
+ * section.
+ */
+@Composable
+fun StackFolderScreen(
+    navController: NavController,
+    viewModel: StackFolderViewModel = hiltViewModel(),
+) {
+    val state by viewModel.folder.collectAsStateWithLifecycle()
+    val practice by viewModel.practiceSides.collectAsStateWithLifecycle()
+    val colors = stackListColors()
+    val scaffoldState = rememberScaffoldState()
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var addingStack by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(state) {
+        if (state == FolderState.Gone) navController.popBackStack()
+    }
+    val folder = (state as? FolderState.Shown)?.folder
+
+    Scaffold(
+        scaffoldState = scaffoldState,
+        backgroundColor = colors.background,
+        topBar = {
+            FolderAppBar(
+                name = folder?.name.orEmpty(),
+                colors = colors,
+                onBack = { navController.popBackStack() },
+                onRename = { renaming = true },
+                onDelete = viewModel::delete,
+            )
+        },
+        floatingActionButton = {
+            if (folder != null) {
+                AddMenuFab(
+                    colors = colors,
+                    onFolder = null,
+                    onStack = { addingStack = true },
+                    onCard = { viewModel.addCard(navController) }.takeIf { folder.stacks.isNotEmpty() },
+                )
+            }
+        },
+    ) { padding ->
+        if (folder == null) {
+            LinearProgressIndicator(modifier = Modifier.padding(padding))
+            return@Scaffold
+        }
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 100.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(padding),
+        ) {
+            item(key = "folder") {
+                FolderListItem(
+                    folder = folder,
+                    libraryPractice = practice,
+                    colors = colors,
+                    onPlay = { ahead -> viewModel.studyAll(navController, ahead) },
+                    pinnable = false,
+                )
+            }
+            if (folder.stacks.isEmpty()) {
+                item(key = "empty") {
+                    Text(
+                        text = stringResource(R.string.folder_empty),
+                        color = colors.secondaryText,
+                        fontSize = 15.sp,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            }
+            items(folder.stacks, key = { it.stackId }) { stack ->
+                SwipeToDismiss(
+                    item = stack,
+                    dismissContent = {
+                        StackListItem(
+                            stack = stack,
+                            libraryPractice = practice,
+                            colors = colors,
+                            onPin = { viewModel.pin(stack) },
+                            onAdd = { viewModel.addWord(navController, stack) },
+                            onPlay = { ahead -> viewModel.study(navController, stack, ahead) },
+                            onClick = { viewModel.open(navController, stack) },
+                        )
+                    },
+                    onDismiss = {
+                        scope.launch {
+                            viewModel.setStackDeleted(stack, deleted = true)
+                            if (scaffoldState.snackbarHostState.showOnStackDeleteSnackBar(stack, context) ==
+                                SnackbarResult.ActionPerformed
+                            ) {
+                                viewModel.setStackDeleted(stack, deleted = false)
+                            }
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    if (renaming && folder != null) {
+        FolderNameDialog(
+            title = stringResource(R.string.rename_folder),
+            initial = folder.name,
+            onConfirm = viewModel::rename,
+            onDismiss = { renaming = false },
+        )
+    }
+    if (addingStack && folder != null) {
+        AddStackDialog(
+            folderId = folder.folderId,
+            onDismiss = { addingStack = false },
+            onStackAdded = { viewModel.addStackAndOpenIt(it, navController) },
+        )
+    }
+}
+
+@Composable
+private fun FolderAppBar(
+    name: String,
+    colors: StackListColors,
+    onBack: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var menu by rememberSaveable { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp, end = 4.dp, top = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = colors.icon)
+        }
+        Text(
+            text = name,
+            color = colors.text,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Box {
+            IconButton(onClick = { menu = true }) {
+                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.folder_menu), tint = colors.icon)
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(onClick = { menu = false; onRename() }) { Text(stringResource(R.string.rename_folder)) }
+                DropdownMenuItem(onClick = { menu = false; onDelete() }) { Text(stringResource(R.string.delete_folder)) }
+            }
+        }
+    }
+}

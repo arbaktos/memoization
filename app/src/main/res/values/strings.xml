@@ -176,4 +176,22 @@
     <string name="reminder_off">Off</string>
     <string name="reminder_own">Own schedule</string>
     <string name="reminder_library_off">off</string>
+    <string name="folder">Folder</string>
+    <string name="no_folder">No folder</string>
+    <string name="study_all">Study all</string>
+    <string name="add_stack">Stack</string>
+    <string name="add_card">Card</string>
+    <string name="new_folder_name">New folder name</string>
+    <string name="rename_folder">Rename folder</string>
+    <string name="delete_folder">Delete folder</string>
+    <string name="folder_menu">Folder menu</string>
+    <string name="folder_empty">No stacks here yet. Add one with +, or move a stack here from its settings.</string>
+    <string name="back">Back</string>
+    <string name="choose_stack">Choose a stack</string>
+    <string name="stack_label">Stack</string>
+    <plurals name="folder_stack_count">
+        <item quantity="one">%d stack</item>
+        <item quantity="other">%d stacks</item>
+    </plurals>
+    <string name="add_menu_folder">Folder</string>
 </resources>

@@ -16,6 +16,7 @@ data class MemoStack(
     override val deletedAt: Long? = null,
     override val practiceSides: String? = null,
     override val reminder: String? = null,
+    override val folderId: Long? = null,
 ) : BaseStack, DismissableItem {
 
     /** The stack's own choice, if it has made one; a name no longer known counts as none. */

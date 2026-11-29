@@ -36,6 +36,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.android.memoization.R
+import androidx.annotation.StringRes
+import androidx.compose.material.icons.outlined.Folder
+import com.example.android.memoization.data.model.MemoFolder
 import com.example.android.memoization.data.model.MemoStack
 import com.example.android.memoization.data.model.PracticeSides
 import com.example.android.memoization.data.model.StackLevels
@@ -65,8 +68,87 @@ fun StackListItem(
     // ever change, and a remembered value would freeze at first composition.
     val practice = stack.practice(libraryPractice)
     val hasDue = stack.hasDue(practice)
-    val levels = stack.levels(practice)
-    val (studyFill, studyText) = colors.study(if (hasDue) stack.reviewUrgency(practice) else 0f)
+    LibraryCard(
+        title = stack.name,
+        subtitle = pluralStringResource(R.plurals.stack_word_count, stack.words.size, stack.words.size),
+        pinned = stack.pinnedTime != null,
+        levels = stack.levels(practice),
+        hasDue = hasDue,
+        urgency = if (hasDue) stack.reviewUrgency(practice) else 0f,
+        studyLabel = R.string.study,
+        colors = colors,
+        modifier = modifier,
+        onPin = onPin,
+        onAdd = onAdd,
+        onPlay = onPlay,
+        onClick = onClick,
+    )
+}
+
+/**
+ * A folder in the list: laid out as a stack is, with a folder before its name, its stacks and
+ * words counted together, the levels of all its pairs, and Study all for the whole folder.
+ */
+@Composable
+fun FolderListItem(
+    folder: MemoFolder,
+    libraryPractice: PracticeSides,
+    colors: StackListColors,
+    modifier: Modifier = Modifier,
+    /** Off on the folder's own screen, where the card is a header and not a list item. */
+    pinnable: Boolean = true,
+    onPin: () -> Unit = {},
+    onPlay: (ahead: Boolean) -> Unit = {},
+    onClick: () -> Unit = {},
+) {
+    val hasDue = folder.hasDue(libraryPractice)
+    val levels = folder.stacks.map { it.levels(it.practice(libraryPractice)) }
+        .fold(StackLevels(0, 0, 0, 0)) { a, b ->
+            StackLevels(a.new + b.new, a.learning + b.learning, a.known + b.known, a.learned + b.learned)
+        }
+    val stacks = pluralStringResource(R.plurals.folder_stack_count, folder.stacks.size, folder.stacks.size)
+    val words = pluralStringResource(R.plurals.stack_word_count, folder.wordCount, folder.wordCount)
+    LibraryCard(
+        title = folder.name,
+        subtitle = "$stacks · $words",
+        pinned = folder.pinnedTime != null,
+        levels = levels,
+        hasDue = hasDue,
+        urgency = folder.stacks.maxOfOrNull { stack ->
+            val practice = stack.practice(libraryPractice)
+            if (stack.hasDue(practice)) stack.reviewUrgency(practice) else 0f
+        } ?: 0f,
+        studyLabel = R.string.study_all,
+        colors = colors,
+        modifier = modifier,
+        isFolder = true,
+        pinnable = pinnable,
+        onPin = onPin,
+        onAdd = null,
+        onPlay = onPlay,
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun LibraryCard(
+    title: String,
+    subtitle: String,
+    pinned: Boolean,
+    levels: StackLevels,
+    hasDue: Boolean,
+    urgency: Float,
+    @StringRes studyLabel: Int,
+    colors: StackListColors,
+    modifier: Modifier,
+    isFolder: Boolean = false,
+    pinnable: Boolean = true,
+    onPin: () -> Unit,
+    onAdd: (() -> Unit)?,
+    onPlay: (ahead: Boolean) -> Unit,
+    onClick: () -> Unit,
+) {
+    val (studyFill, studyText) = colors.study(urgency)
     val shape = RoundedCornerShape(24.dp)
     Column(
         modifier = modifier
@@ -79,9 +161,17 @@ fun StackListItem(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (isFolder) {
+                Icon(
+                    Icons.Outlined.Folder,
+                    contentDescription = stringResource(R.string.folder),
+                    tint = colors.icon,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = stack.name,
+                    text = title,
                     color = colors.text,
                     fontSize = 21.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -89,12 +179,12 @@ fun StackListItem(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = pluralStringResource(R.plurals.stack_word_count, stack.words.size, stack.words.size),
+                    text = subtitle,
                     color = colors.secondaryText,
                     fontSize = 14.sp,
                 )
             }
-            PinToggle(pinned = stack.pinnedTime != null, colors = colors, onPin = onPin)
+            if (pinnable) PinToggle(pinned = pinned, colors = colors, onPin = onPin)
         }
         LevelBars(levels, colors)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -109,29 +199,31 @@ fun StackListItem(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = stringResource(if (hasDue) R.string.study else R.string.study_anyway),
+                    text = stringResource(if (hasDue) studyLabel else R.string.study_anyway),
                     color = if (hasDue) studyText else colors.studyAheadText,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                 )
             }
-            Row(
-                modifier = Modifier
-                    .height(48.dp)
-                    .clip(buttonShape)
-                    .border(BorderStroke(1.5.dp, colors.addOutline), buttonShape)
-                    .clickable(role = Role.Button, onClick = onAdd)
-                    .padding(start = 12.dp, end = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(Icons.Outlined.Add, contentDescription = null, tint = colors.icon, modifier = Modifier.size(18.dp))
-                Text(
-                    text = stringResource(R.string.add),
-                    color = colors.icon,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
+            if (onAdd != null) {
+                Row(
+                    modifier = Modifier
+                        .height(48.dp)
+                        .clip(buttonShape)
+                        .border(BorderStroke(1.5.dp, colors.addOutline), buttonShape)
+                        .clickable(role = Role.Button, onClick = onAdd)
+                        .padding(start = 12.dp, end = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, tint = colors.icon, modifier = Modifier.size(18.dp))
+                    Text(
+                        text = stringResource(R.string.add),
+                        color = colors.icon,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         }
     }

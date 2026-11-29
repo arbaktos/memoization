@@ -9,6 +9,7 @@ import com.example.android.memoization.data.database.ankidb.AnkiDao
 import com.example.android.memoization.data.database.ankidb.AnkiNoteEntity
 import com.example.android.memoization.data.database.ankidb.AnkiRevlogEntity
 import com.example.android.memoization.data.database.sidedb.SideEntity
+import com.example.android.memoization.data.database.folderdb.FolderEntity
 import com.example.android.memoization.data.database.stackdb.StackEntity
 import com.example.android.memoization.data.database.wordpairdb.WordPairEntity
 import com.example.android.memoization.data.model.Shown
@@ -71,6 +72,10 @@ class AnkiImporter @Inject constructor(
             val knownCards = collection.cards.map { it.id }.chunked(QUERY_CHUNK)
                 .flatMap { ankiDao.cardsById(it) }.associateBy { it.ankiCardId }
             val stackOfDeck = mutableMapOf<String, Long>()
+            // Nested decks land in folders (AnkiFolders); a folder of the same name that is
+            // already there takes them, so a second import of the same collection adds to it.
+            val allDecks = collection.decks.values.toSet()
+            val folderNamed = mutableMapOf<String, Long>()
             var added = 0
             var updated = 0
             var kept = 0
@@ -93,13 +98,23 @@ class AnkiImporter @Inject constructor(
                     }
                     pair != null -> {
                         val stackId = stackOfDeck.getOrPut(deckName) {
-                            ankiDao.stackOfDeck(deckName) ?: memoDao.insertStack(
-                                StackEntity(
-                                    name = AnkiFormat.stackName(deckName),
-                                    hasWords = true,
-                                    practiceSides = practiceSides,
+                            ankiDao.stackOfDeck(deckName) ?: run {
+                                val folder = AnkiFolders.folderOf(deckName, allDecks)
+                                val folderId = folder?.let { name ->
+                                    folderNamed.getOrPut(name) {
+                                        memoDao.liveFolderNamed(name) ?: memoDao.insertFolder(FolderEntity(name = name))
+                                    }
+                                }
+                                memoDao.insertStack(
+                                    StackEntity(
+                                        name = if (folder != null) AnkiFolders.nameInFolder(deckName)
+                                        else AnkiFormat.stackName(deckName),
+                                        hasWords = true,
+                                        practiceSides = practiceSides,
+                                        folderId = folderId,
+                                    )
                                 )
-                            )
+                            }
                         }
                         val id = memoDao.insertWordPair(
                             WordPairEntity(parentStackId = stackId, word1 = pair.first, word2 = pair.second)

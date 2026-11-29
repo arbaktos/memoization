@@ -1,5 +1,12 @@
 package com.example.android.memoization.ui.features.addnewpair
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import com.example.android.memoization.ui.composables.dialog.PlainDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -109,6 +116,9 @@ fun AddNewPairScreen(
     val autoTranslated by viewModel.autoTranslated.collectAsStateWithLifecycle()
     val fromDraft by viewModel.fromDraft.collectAsStateWithLifecycle()
     val stackName by viewModel.stackName.collectAsStateWithLifecycle()
+    val languages by viewModel.fieldLanguages.collectAsStateWithLifecycle()
+    val stackChoices by viewModel.stackChoices.collectAsStateWithLifecycle()
+    var pickingStack by rememberSaveable { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -146,7 +156,9 @@ fun AddNewPairScreen(
 
     LaunchedEffect(Unit) {
         // A shared word is already in; the cursor belongs in the field still empty.
-        if (viewModel.sharedWord != null) meaningFocus.requestFocus() else wordFocus.requestFocus()
+        // From "+", the stack comes first: the picker opens before anything is typed.
+        if (viewModel.picksStack) pickingStack = true
+        else if (viewModel.sharedWord != null) meaningFocus.requestFocus() else wordFocus.requestFocus()
     }
 
     Box(
@@ -163,10 +175,14 @@ fun AddNewPairScreen(
         ) {
             Header(
                 title = stringResource(if (viewModel.editMode) R.string.edit_word_title else R.string.new_word_title),
-                stackName = stackName,
+                // From "+", the row below names the stack, and is where it is changed.
+                stackName = stackName.takeUnless { viewModel.picksStack },
                 colors = colors,
                 onClose = close,
             )
+            if (viewModel.picksStack) {
+                StackPickerRow(stackName = stackName, colors = colors, onClick = { pickingStack = true })
+            }
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -177,11 +193,11 @@ fun AddNewPairScreen(
                 WordCard(
                     word = word,
                     meaning = meaning,
-                    wordLanguage = viewModel.wordLanguage,
-                    meaningLanguage = viewModel.meaningLanguage,
-                    wordKeyboardLocale = viewModel.wordKeyboardLocale,
-                    meaningKeyboardLocale = viewModel.meaningKeyboardLocale,
-                    canTranslate = viewModel.needsTranslation(),
+                    wordLanguage = languages.wordLabel,
+                    meaningLanguage = languages.meaningLabel,
+                    wordKeyboardLocale = languages.wordKeyboard,
+                    meaningKeyboardLocale = languages.meaningKeyboard,
+                    canTranslate = languages.canTranslate,
                     translating = translating,
                     autoTranslated = autoTranslated,
                     colors = colors,
@@ -208,6 +224,62 @@ fun AddNewPairScreen(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = BUTTON_HEIGHT + 12.dp),
         ) { data -> UndoSnackbar(data, stackListColors()) }
+    }
+
+    if (pickingStack) {
+        PlainDialog(onDismissRequest = { pickingStack = false }) {
+            Text(
+                text = stringResource(R.string.choose_stack),
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                stackChoices.forEach { choice ->
+                    Text(
+                        text = choice.label,
+                        fontSize = 16.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                viewModel.onStackPicked(choice)
+                                pickingStack = false
+                                wordFocus.requestFocus()
+                            }
+                            .padding(vertical = 12.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Which stack the new card goes into, from "+": tap to choose another. */
+@Composable
+private fun StackPickerRow(stackName: String?, colors: AddCardColors, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.stack_label),
+            color = colors.muted,
+            fontSize = 14.sp,
+            modifier = Modifier.padding(end = 12.dp),
+        )
+        Text(
+            text = stackName ?: stringResource(R.string.choose_stack),
+            color = if (stackName == null) colors.muted else colors.accent,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = colors.muted)
     }
 }
 

@@ -7,7 +7,9 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.example.android.memoization.navigation.MemoDestination
+import com.example.android.memoization.utils.NO_FOLDER_ID
 import com.example.android.memoization.utils.NO_STACK_ID
+import com.example.android.memoization.ui.features.folderscreen.StackFolderScreen
 import com.example.android.memoization.ui.features.addnewpair.AddNewPairScreen
 import com.example.android.memoization.ui.features.folderscreen.FoldersScreen
 import com.example.android.memoization.ui.features.memoizationscreen.MemorizationScreen
@@ -41,12 +43,21 @@ internal data class EditPairDestination(
     val toLanguage: String? = null,
 ) : MemoDestination
 
+/**
+ * A session with the stack [id], or - with [folderId] set and [id] NO_STACK_ID - with every
+ * stack in a folder at once.
+ */
 @Serializable
 internal data class MemorizationDestination(
     val id: Long,
     /** "Study anyway": nothing is due, so the session takes every practised side. */
     val ahead: Boolean = false,
+    val folderId: Long = NO_FOLDER_ID,
 ) : MemoDestination
+
+/** One folder of the library, with the stacks in it. */
+@Serializable
+internal data class StackFolderDestination(val id: Long) : MemoDestination
 
 /**
  * Where a share from another app lands: the word, waiting for a stack to go into. [stackId] is
@@ -74,6 +85,12 @@ fun NavGraphBuilder.folderScreenDestination(
 ) {
     composable<FolderDestination> {
         FoldersScreen(navController = navController, preferenceStorage)
+    }
+}
+
+fun NavGraphBuilder.stackFolderDestination(navController: NavController) {
+    composable<StackFolderDestination> {
+        StackFolderScreen(navController = navController)
     }
 }
 

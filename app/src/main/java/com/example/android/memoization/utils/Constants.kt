@@ -17,6 +17,9 @@ const val WORD = "word"
  */
 const val NO_STACK_ID = -1L
 
+/** "No folder named": a session with one stack, not a whole folder. */
+const val NO_FOLDER_ID = -1L
+
 const val TAG = "debug"
 const val Empty_string = ""
 

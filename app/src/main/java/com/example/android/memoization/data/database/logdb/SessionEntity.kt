@@ -32,4 +32,9 @@ data class SessionEntity(
     val sidesDone: Int = 0,
     /** [SessionEnding.code]; null while the session is on. */
     val ending: Int? = null,
+    /**
+     * Set when the session studied a whole folder, its stacks' sides in one queue; [stackId] is
+     * then NO_STACK_ID, and each answer's side says which stack it was from.
+     */
+    val folderId: Long? = null,
 )

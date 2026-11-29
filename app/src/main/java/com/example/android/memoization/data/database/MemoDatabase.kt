@@ -1,6 +1,9 @@
 package com.example.android.memoization.data.database
 
+import android.content.ContentValues
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Database
+import com.example.android.memoization.data.anki.AnkiFormat
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -8,7 +11,9 @@ import com.example.android.memoization.data.database.ankidb.AnkiCardEntity
 import com.example.android.memoization.data.database.ankidb.AnkiDao
 import com.example.android.memoization.data.database.ankidb.AnkiNoteEntity
 import com.example.android.memoization.data.database.ankidb.AnkiRevlogEntity
+import com.example.android.memoization.data.anki.AnkiFolders
 import com.example.android.memoization.data.database.dismisseddb.DismissedMatchEntity
+import com.example.android.memoization.data.database.folderdb.FolderEntity
 import com.example.android.memoization.data.database.logdb.ReviewLogEntity
 import com.example.android.memoization.data.database.logdb.SessionEntity
 import com.example.android.memoization.data.database.sidedb.SideEntity
@@ -20,8 +25,9 @@ import com.example.android.memoization.data.database.wordpairdb.WordPairEntity
         StackEntity::class, WordPairEntity::class, SideEntity::class,
         SessionEntity::class, ReviewLogEntity::class, DismissedMatchEntity::class,
         AnkiNoteEntity::class, AnkiCardEntity::class, AnkiRevlogEntity::class,
+        FolderEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 abstract class MemoDatabase : RoomDatabase() {
@@ -37,6 +43,7 @@ abstract class MemoDatabase : RoomDatabase() {
         val MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
             MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
+            MIGRATION_10_11,
         )
     }
 }
@@ -336,6 +343,55 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
 val MIGRATION_9_10 = object : Migration(9, 10) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `stack_entity_table` ADD COLUMN `reminder` TEXT")
+    }
+}
+
+/**
+ * Folders of stacks, one level deep, and sessions that study a whole folder. Stacks made from
+ * nested Anki decks are put into folders, as an import makes them from here on (AnkiFolders):
+ * "Испанский · Глаголы" becomes "Глаголы" in the folder "Испанский". A stack is renamed only if
+ * it still has the name the import gave it. Pairs, sides and the log are not touched.
+ */
+val MIGRATION_10_11 = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `folder_table` (
+                `folderId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `name` TEXT NOT NULL,
+                `pinnedTime` INTEGER,
+                `deletedAt` INTEGER,
+                `tiredSessions` INTEGER NOT NULL DEFAULT 0,
+                `tiredAnswersSum` INTEGER NOT NULL DEFAULT 0
+            )
+            """.trimIndent()
+        )
+        db.execSQL("ALTER TABLE `stack_entity_table` ADD COLUMN `folderId` INTEGER")
+        db.execSQL("ALTER TABLE `session_table` ADD COLUMN `folderId` INTEGER")
+
+        // Each stack once, with the deck most of its notes came from.
+        val deckOfStack = mutableMapOf<Long, String>()
+        db.query(
+            """
+            SELECT w.parentStackId, n.deckName, COUNT(*) AS c FROM anki_note_table n
+            JOIN wordpair_entity_table w ON w.wordPairId = n.wordPairId
+            GROUP BY w.parentStackId, n.deckName ORDER BY c DESC
+            """.trimIndent()
+        ).use { while (it.moveToNext()) deckOfStack.putIfAbsent(it.getLong(0), it.getString(1)) }
+        val allDecks = deckOfStack.values.toSet()
+
+        val folderIds = mutableMapOf<String, Long>()
+        for ((stackId, deck) in deckOfStack) {
+            val folder = AnkiFolders.folderOf(deck, allDecks) ?: continue
+            val folderId = folderIds.getOrPut(folder) {
+                db.insert("folder_table", SQLiteDatabase.CONFLICT_ABORT, ContentValues().apply { put("name", folder) })
+            }
+            db.execSQL("UPDATE stack_entity_table SET folderId = ? WHERE stackId = ?", arrayOf<Any>(folderId, stackId))
+            db.execSQL(
+                "UPDATE stack_entity_table SET name = ? WHERE stackId = ? AND name = ?",
+                arrayOf<Any>(AnkiFolders.nameInFolder(deck), stackId, AnkiFormat.stackName(deck))
+            )
+        }
     }
 }
 

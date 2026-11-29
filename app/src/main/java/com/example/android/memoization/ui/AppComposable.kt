@@ -43,6 +43,7 @@ fun AppComposable(
             stackScreenDestination(navController)
             folderScreenDestination(navController, preferenceStorage)
             memorizationDestination(navController)
+            stackFolderDestination(navController)
             newPairDestination(navController)
             sharedWordDestination(navController)
         }

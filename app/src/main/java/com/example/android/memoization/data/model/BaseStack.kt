@@ -26,4 +26,6 @@ interface BaseStack {
      * follows the library's notification settings. See MemoStack.ownReminder.
      */
     val reminder: String?
+    /** The folder the stack is in; null for the library's root. See FolderEntity. */
+    val folderId: Long?
 }

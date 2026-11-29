@@ -68,7 +68,13 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.example.android.memoization.R
+import com.example.android.memoization.data.model.Library
+import com.example.android.memoization.data.model.MemoFolder
 import com.example.android.memoization.data.model.MemoStack
+import com.example.android.memoization.ui.composables.components.FolderListItem
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import com.example.android.memoization.data.model.PracticeSides
 import com.example.android.memoization.ui.composables.components.StackListItem
 import com.example.android.memoization.ui.composables.components.SwipeToDismiss
@@ -97,7 +103,7 @@ fun FoldersScreen(
     val colors = stackListColors()
     val context = LocalContext.current
     val hiddenFromStackScreen by viewModel.hiddenFromStackScreen.collectAsState()
-    val deletedStacks by viewModel.deletedStacks.collectAsState()
+    var toShowFolderDialog by rememberSaveable { mutableStateOf(false) }
     val ankiImport by viewModel.ankiImport.collectAsState()
     val pickAnkiFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::importAnki)
@@ -122,9 +128,14 @@ fun FoldersScreen(
         scaffoldState = scaffoldState,
             backgroundColor = colors.background,
             floatingActionButton = {
-                val collectedState = state
-                if (collectedState is LoadingState.Collected && (collectedState.content.isNotEmpty() || deletedStacks.isNotEmpty())) {
-                    NewStackFab(colors) { viewModel.showAddStackDialog(true) }
+                val library = (state as? LoadingState.Collected)?.content
+                if (library != null && (!library.isEmpty || library.hasDeleted)) {
+                    AddMenuFab(
+                        colors = colors,
+                        onFolder = { toShowFolderDialog = true },
+                        onStack = { viewModel.showAddStackDialog(true) },
+                        onCard = { viewModel.onAddCard(navController) }.takeIf { library.allStacks.isNotEmpty() },
+                    )
                 }
             },
             drawerContent = { MenuDrawer(preferenceStorage = preferenceStorage) },
@@ -154,6 +165,13 @@ fun FoldersScreen(
                     },
                 )
             }
+            if (toShowFolderDialog) {
+                FolderNameDialog(
+                    title = stringResource(R.string.new_folder_name),
+                    onConfirm = viewModel::createFolder,
+                    onDismiss = { toShowFolderDialog = false },
+                )
+            }
             if (ankiImport == AnkiImportState.Running) AnkiImportProgress()
         }
 }
@@ -165,7 +183,7 @@ fun FolderScreenBodyContent(
     viewModel: FolderViewModel,
     navController: NavController,
     scaffoldState: ScaffoldState,
-    state: LoadingState<List<MemoStack>>,
+    state: LoadingState<Library>,
 ) {
     when (state) {
         is LoadingState.Loading -> LoadingStackList()
@@ -189,14 +207,13 @@ private fun LoadingStackList() {
 @Composable
 fun FolderColumn(
     listState: LazyListState,
-    state: LoadingState.Collected<List<MemoStack>>,
+    state: LoadingState.Collected<Library>,
     viewModel: FolderViewModel,
     navController: NavController,
     scaffoldState: ScaffoldState
 ) {
-    // With every stack deleted the list stays, for its Deleted section.
-    val deleted by viewModel.deletedStacks.collectAsState()
-    if (state.content.isEmpty() && deleted.isEmpty()) InvitationToCreateStack { viewModel.showAddStackDialog(true) }
+    // With everything deleted the list stays, for its Deleted section.
+    if (state.content.isEmpty && !state.content.hasDeleted) InvitationToCreateStack { viewModel.showAddStackDialog(true) }
     else StackList(listState, state, viewModel, navController, scaffoldState)
 }
 
@@ -204,7 +221,7 @@ fun FolderColumn(
 @Composable
 fun StackList(
     listState: LazyListState,
-    state: LoadingState.Collected<List<MemoStack>>,
+    state: LoadingState.Collected<Library>,
     viewModel: FolderViewModel,
     navController: NavController,
     scaffoldState: ScaffoldState
@@ -213,7 +230,9 @@ fun StackList(
     val practice by viewModel.practiceSides.collectAsState()
     val context = LocalContext.current
     val colors = stackListColors()
-    val deleted by viewModel.deletedStacks.collectAsState()
+    val library = state.content
+    // Deleted folders first, then deleted stacks; a folder and a stack can share an id.
+    val deleted: List<Any> = library.deletedFolders + library.deletedStacks
     LazyColumn(
         state = listState,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -222,8 +241,18 @@ fun StackList(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 100.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
+        items(library.folders, key = { folder -> "folder-${folder.folderId}" }) { folder ->
+            FolderListItem(
+                folder = folder,
+                libraryPractice = practice,
+                colors = colors,
+                onPin = { viewModel.onPinFolder(folder) },
+                onPlay = { ahead -> viewModel.onStudyFolder(navController, folder, ahead) },
+                onClick = { viewModel.onOpenFolder(navController, folder) },
+            )
+        }
         items(
-            state.content, key = { stack -> stack.stackId },
+            library.rootStacks, key = { stack -> stack.stackId },
         ) { stack ->
             SwipeToDismiss(
                 item = stack,
@@ -258,20 +287,39 @@ fun StackList(
             )
 
         }
-        deletedSection(STACK_LIST_SECTION, deleted, itemKey = { it.stackId }, colors = colors) { stack ->
-            DeletedRow(
-                title = stack.name,
-                caption = pluralStringResource(R.plurals.stack_word_count, stack.words.size, stack.words.size),
-                colors = colors,
-                onRestore = {
-                    viewModel.unhideStack(stack)
-                    scope.launch {
-                        scaffoldState.snackbarHostState.currentSnackbarData?.dismiss()
-                        scaffoldState.snackbarHostState.showSnackbar(context.getString(R.string.restored, stack.name))
-                    }
-                },
-                modifier = Modifier.animateItem(),
-            )
+        deletedSection(
+            STACK_LIST_SECTION, deleted,
+            itemKey = { if (it is MemoFolder) "folder-${it.folderId}" else (it as MemoStack).stackId },
+            colors = colors,
+        ) { item ->
+            val restored = { name: String ->
+                scope.launch {
+                    scaffoldState.snackbarHostState.currentSnackbarData?.dismiss()
+                    scaffoldState.snackbarHostState.showSnackbar(context.getString(R.string.restored, name))
+                }
+            }
+            when (item) {
+                is MemoFolder -> DeletedRow(
+                    title = item.name,
+                    caption = pluralStringResource(R.plurals.folder_stack_count, item.stacks.size, item.stacks.size),
+                    colors = colors,
+                    onRestore = {
+                        viewModel.setFolderDeleted(item, deleted = false)
+                        restored(item.name)
+                    },
+                    modifier = Modifier.animateItem(),
+                )
+                is MemoStack -> DeletedRow(
+                    title = item.name,
+                    caption = pluralStringResource(R.plurals.stack_word_count, item.words.size, item.words.size),
+                    colors = colors,
+                    onRestore = {
+                        viewModel.unhideStack(item)
+                        restored(item.name)
+                    },
+                    modifier = Modifier.animateItem(),
+                )
+            }
         }
     }
 }
@@ -359,33 +407,6 @@ fun AppBar(
         }
     }
 }
-
-/** Extended, so it says what it makes; shown once there is a stack, the empty list has its own. */
-@Composable
-private fun NewStackFab(colors: StackListColors, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
-    Row(
-        modifier = Modifier
-            .padding(bottom = 12.dp)
-            .height(56.dp)
-            .shadow(12.dp, shape, ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.35f))
-            .clip(shape)
-            .background(colors.accent)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 16.dp, end = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(Icons.Filled.Add, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(18.dp))
-        Text(
-            text = stringResource(R.string.new_stack),
-            color = colors.onAccent,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-        )
-    }
-}
-
 
 /** Nothing to tap or dismiss: the import is one transaction and short. */
 @Composable

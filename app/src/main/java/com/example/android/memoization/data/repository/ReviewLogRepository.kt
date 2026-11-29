@@ -10,10 +10,12 @@ import javax.inject.Inject
 /** Writes the review log: one row per session, one per answer. Read side comes with the statistics. */
 class ReviewLogRepository @Inject constructor(private val memoDao: MemoDao) {
 
-    suspend fun startSession(stackId: Long, sidesOffered: Int, now: Long): Long =
+    /** A session with one stack, or with a whole folder: then [stackId] is NO_STACK_ID. */
+    suspend fun startSession(stackId: Long, sidesOffered: Int, now: Long, folderId: Long? = null): Long =
         memoDao.insertSession(
             SessionEntity(
                 stackId = stackId,
+                folderId = folderId,
                 startedAt = now,
                 sidesOffered = sidesOffered,
             )

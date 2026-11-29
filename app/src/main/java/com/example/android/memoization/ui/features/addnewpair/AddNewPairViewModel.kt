@@ -15,6 +15,8 @@ import com.example.android.memoization.utils.Default_folder_ID
 import com.example.android.memoization.utils.FROM_LANGUAGE
 import com.example.android.memoization.utils.LoadingState
 import com.example.android.memoization.utils.STACK_ID
+import com.example.android.memoization.utils.NO_STACK_ID
+import com.example.android.memoization.data.repository.FolderRepository
 import com.example.android.memoization.utils.TO_LANGUAGE
 import com.example.android.memoization.utils.WORD
 import com.example.android.memoization.utils.WORD_PAIR_ID
@@ -51,14 +53,24 @@ class AddNewPairViewModel @Inject constructor(
     private val drafts: WordDraftRepository,
     private val getWordPairLoadingState: GetWordPairLoadingStateUseCase,
     getStackUseCase: GetStackUseCase,
+    folderRepository: FolderRepository,
 ) : BaseViewModel<LoadingState<WordPair>>() {
 
     // EditPairDestination carries a word pair id, NewPairDestination carries a stack id
     private val currentWpId: Long? = savedStateHandle[WORD_PAIR_ID]
-    private val fromLanguage: String? = savedStateHandle[FROM_LANGUAGE]
-    private val toLanguage: String? = savedStateHandle[TO_LANGUAGE]
 
     val editMode: Boolean = currentWpId != null
+
+    /**
+     * A new card from the library's "+" names no stack: the learner picks it on this screen,
+     * and the languages - labels, keyboards, translation - follow the stack picked.
+     */
+    val picksStack: Boolean = !editMode && savedStateHandle.get<Long>(STACK_ID) == NO_STACK_ID
+
+    /** The stack's two languages, from the way in, or from the stack picked here. */
+    private val languages = MutableStateFlow<Pair<String?, String?>>(
+        savedStateHandle.get<String>(FROM_LANGUAGE) to savedStateHandle.get<String>(TO_LANGUAGE)
+    )
 
     /**
      * A word shared in from another app, already in the pair before the learner types: the
@@ -66,16 +78,34 @@ class AddNewPairViewModel @Inject constructor(
      */
     val sharedWord: String? = savedStateHandle[WORD]
 
-    /** Drafts are for words typed here; an edit or a shared word starts from what it brings. */
-    private val keepsDraft = !editMode && sharedWord == null
+    /**
+     * Drafts are kept per stack, for words typed here; an edit or a shared word starts from
+     * what it brings, and a card whose stack is still to be picked has no stack to keep one in.
+     */
+    private val keepsDraft = !editMode && sharedWord == null && !picksStack
 
-    /** Keyboard language hints for the two fields; null when the stack names no language. */
-    val wordKeyboardLocale: String? = keyboardLocaleTag(fromLanguage)
-    val meaningKeyboardLocale: String? = keyboardLocaleTag(toLanguage)
+    /** The two fields' languages, as the screen shows and types them. */
+    data class Languages(
+        /** "SR", "RU": in front of each field's label; null when the stack names no language. */
+        val wordLabel: String?,
+        val meaningLabel: String?,
+        /** Keyboard language hints for the two fields; null when the stack names no language. */
+        val wordKeyboard: String?,
+        val meaningKeyboard: String?,
+        /** Both set on the stack: only then does translating mean anything. */
+        val canTranslate: Boolean,
+    )
 
-    /** "SR", "RU": in front of each field's label; null when the stack names no language. */
-    val wordLanguage: String? = languageLabel(fromLanguage)
-    val meaningLanguage: String? = languageLabel(toLanguage)
+    val fieldLanguages: StateFlow<Languages> = languages.map { (from, to) -> languagesOf(from, to) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, languages.value.let { (f, t) -> languagesOf(f, t) })
+
+    private fun languagesOf(from: String?, to: String?) = Languages(
+        wordLabel = languageLabel(from),
+        meaningLabel = languageLabel(to),
+        wordKeyboard = keyboardLocaleTag(from),
+        meaningKeyboard = keyboardLocaleTag(to),
+        canTranslate = !from.isNullOrBlank() && !to.isNullOrBlank(),
+    )
 
     private val _word = MutableStateFlow(sharedWord.orEmpty())
     val word: StateFlow<String> = _word.asStateFlow()
@@ -94,15 +124,35 @@ class AddNewPairViewModel @Inject constructor(
     private val _translating = MutableStateFlow(false)
     val translating: StateFlow<Boolean> = _translating.asStateFlow()
 
-    val canSave: StateFlow<Boolean> = combine(_word, _meaning) { word, meaning ->
-        word.isNotBlank() && meaning.isNotBlank()
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private var currentWordPair: WordPair? = null
     private val TAG = "AddNewPairViewModel"
 
-    /** Known at once when adding; when editing, once the pair is loaded. */
-    private val stackId = MutableStateFlow<Long?>(savedStateHandle[STACK_ID])
+    /** Known at once when adding; when editing, once the pair is loaded; picked, from "+". */
+    private val stackId = MutableStateFlow<Long?>(savedStateHandle.get<Long>(STACK_ID)?.takeIf { it != NO_STACK_ID })
+
+    /** A card needs a stack to go into, as well as both its sides. */
+    val canSave: StateFlow<Boolean> = combine(_word, _meaning, stackId) { word, meaning, stack ->
+        word.isNotBlank() && meaning.isNotBlank() && stack != null
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** A stack a card can go into, named with its folder: "Испанский · Глаголы". */
+    data class StackChoice(val stackId: Long, val label: String, val fromLanguage: String?, val toLanguage: String?)
+
+    /** Every stack not deleted, folders' first, for [picksStack]; empty otherwise. */
+    val stackChoices: StateFlow<List<StackChoice>> =
+        (if (picksStack) folderRepository.library() else emptyFlow())
+            .map { library ->
+                library.folders.flatMap { folder ->
+                    folder.stacks.map { StackChoice(it.stackId, "${folder.name} · ${it.name}", it.fromLanguage, it.toLanguage) }
+                } + library.rootStacks.map { StackChoice(it.stackId, it.name, it.fromLanguage, it.toLanguage) }
+            }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun onStackPicked(choice: StackChoice) {
+        stackId.value = choice.stackId
+        languages.value = choice.fromLanguage to choice.toLanguage
+    }
 
     val stackName: StateFlow<String?> = stackId.filterNotNull()
         .flatMapLatest { getStackUseCase(it) }
@@ -110,7 +160,7 @@ class AddNewPairViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
-        if (currentWpId == null && stackId.value == null) {
+        if (currentWpId == null && stackId.value == null && !picksStack) {
             updateToastMessage(R.string.someting_went_wrong)
         }
         viewModelScope.launch {
@@ -142,12 +192,8 @@ class AddNewPairViewModel @Inject constructor(
         _autoTranslated.value = false
     }
 
-    /** Both languages have to be set on the stack before translating means anything. */
-    fun needsTranslation(): Boolean = !fromLanguage.isNullOrBlank() && !toLanguage.isNullOrBlank()
-
     fun onTranslate() {
-        val from = fromLanguage
-        val to = toLanguage
+        val (from, to) = languages.value
         val wordToTranslate = _word.value
         if (from.isNullOrBlank() || to.isNullOrBlank() || wordToTranslate.isBlank()) return
 
