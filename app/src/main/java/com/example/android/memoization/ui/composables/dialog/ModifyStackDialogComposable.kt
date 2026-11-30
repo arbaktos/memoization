@@ -316,7 +316,7 @@ private fun LanguageRow(label: String, value: String?, onClick: () -> Unit) {
 
 /** The folders a stack can go into, and the library's root, as one choice. */
 @Composable
-private fun FolderPickerDialog(
+internal fun FolderPickerDialog(
     folders: List<Pair<Long, String>>,
     selected: Long?,
     onPicked: (Long?) -> Unit,

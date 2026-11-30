@@ -196,4 +196,16 @@
     <string name="add_menu_folder">Folder</string>
     <string name="folder_own_words">Words in the folder · %d</string>
     <string name="in_folder_itself">%s · in the folder itself</string>
+    <string name="stack_settings">Stack settings</string>
+    <string name="stack_settings_name">Name</string>
+    <string name="stack_settings_languages">Languages</string>
+    <string name="stack_settings_default">Default · %s</string>
+    <string name="stack_settings_own">Own</string>
+    <string name="stack_settings_times_per_day">Times per day</string>
+    <string name="stack_settings_at">At</string>
+    <string name="stack_settings_fewer">Fewer</string>
+    <string name="stack_settings_more">More</string>
+    <string name="swap_languages">Swap languages</string>
+    <string name="delete_stack_title">Delete “%s”?</string>
+    <string name="delete_stack_text">You can restore it from Deleted.</string>
 </resources>
