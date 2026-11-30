@@ -238,4 +238,5 @@
     <string name="language_add_keyboard">Добавить клавиатуру в настройках системы</string>
     <string name="language_no_keyboard">Клавиатура «%s» не установлена</string>
     <string name="done">Готово</string>
+    <string name="create">Создать</string>
 </resources>

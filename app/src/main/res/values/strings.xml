@@ -220,4 +220,5 @@
     <string name="language_add_keyboard">Add keyboard in system settings</string>
     <string name="language_no_keyboard">No %s keyboard installed</string>
     <string name="done">Done</string>
+    <string name="create">Create</string>
 </resources>

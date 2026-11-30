@@ -39,6 +39,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.FileOpen
+import androidx.annotation.StringRes
+import com.example.android.memoization.ui.composables.dialog.AnkiImportOptions
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.outlined.Delete
@@ -106,7 +110,6 @@ import java.util.Locale
  * Edits wait for Save; a swipe down, a tap outside or Cancel drops them. Pin acts at once; Reset
  * progress and Delete close the sheet and ask first, on the stack's screen.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun StackSettingsSheet(
     stack: MemoStack,
@@ -115,6 +118,50 @@ fun StackSettingsSheet(
     onPin: () -> Unit,
     onResetProgress: () -> Unit,
     onDelete: () -> Unit,
+) = StackSheet(
+    stack = stack,
+    title = R.string.stack_settings,
+    confirm = R.string.save,
+    onConfirm = onSave,
+    onDismiss = onDismiss,
+    actions = StackActions(onPin, onResetProgress, onDelete),
+)
+
+/**
+ * A new stack, in the same sheet as a stack's settings, without what only an existing stack can
+ * have done to it. It starts in [folderId]: the folder it is added from, or the library's root.
+ * From the library, a stack can also come whole from Anki ([onImportFromAnki]): the sides
+ * chosen here go to the stacks the import makes.
+ */
+@Composable
+fun NewStackSheet(
+    onCreate: (MemoStack) -> Unit,
+    onDismiss: () -> Unit,
+    folderId: Long? = null,
+    onImportFromAnki: ((AnkiImportOptions) -> Unit)? = null,
+) = StackSheet(
+    stack = MemoStack(name = "", folderId = folderId),
+    title = R.string.new_stack,
+    confirm = R.string.create,
+    onConfirm = onCreate,
+    onDismiss = onDismiss,
+    actions = null,
+    onImportFromAnki = onImportFromAnki,
+)
+
+/** Pin, reset progress and delete: what can be done to an existing stack as a whole. */
+class StackActions(val onPin: () -> Unit, val onResetProgress: () -> Unit, val onDelete: () -> Unit)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun StackSheet(
+    stack: MemoStack,
+    @StringRes title: Int,
+    @StringRes confirm: Int,
+    onConfirm: (MemoStack) -> Unit,
+    onDismiss: () -> Unit,
+    actions: StackActions?,
+    onImportFromAnki: ((AnkiImportOptions) -> Unit)? = null,
     languagesViewModel: LanguagesViewModel = hiltViewModel(),
     settings: StackDialogViewModel = hiltViewModel(),
 ) {
@@ -138,6 +185,7 @@ fun StackSettingsSheet(
     // The stack's own reminders as StackReminder stores them; null follows the library's.
     var reminderStored by rememberSaveable { mutableStateOf(stack.reminder) }
     val reminder = StackReminder.fromStored(reminderStored)
+    var resetAnkiProgress by rememberSaveable { mutableStateOf(false) }
 
     val libraryPractice by settings.libraryPractice.collectAsStateWithLifecycle()
     val libraryReminder by settings.libraryReminder.collectAsStateWithLifecycle()
@@ -173,7 +221,7 @@ fun StackSettingsSheet(
                     .background(tokens.handle, RoundedCornerShape(2.dp))
             )
             Text(
-                text = stringResource(R.string.stack_settings),
+                text = stringResource(title),
                 color = colors.text,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
@@ -278,20 +326,31 @@ fun StackSettingsSheet(
                         )
                     }
                 }
-                ActionsCard(
-                    pinned = stack.pinnedTime != null,
-                    colors = colors,
-                    tokens = tokens,
-                    onPin = onPin,
-                    onResetProgress = { close(onResetProgress) },
-                    onDelete = { close(onDelete) },
-                )
+                if (actions != null) {
+                    ActionsCard(
+                        pinned = stack.pinnedTime != null,
+                        colors = colors,
+                        tokens = tokens,
+                        onPin = actions.onPin,
+                        onResetProgress = { close(actions.onResetProgress) },
+                        onDelete = { close(actions.onDelete) },
+                    )
+                }
+                if (onImportFromAnki != null) {
+                    AnkiCard(
+                        resetProgress = resetAnkiProgress,
+                        onResetProgressChange = { resetAnkiProgress = it },
+                        colors = colors,
+                        tokens = tokens,
+                        onImport = { close { onImportFromAnki(AnkiImportOptions(practice, resetAnkiProgress)) } },
+                    )
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SheetButton(stringResource(R.string.cancel), tokens.cancelFill, colors.text, enabled = true, modifier = Modifier.weight(1f)) {
                     close {}
                 }
-                SheetButton(stringResource(R.string.save), colors.accent, colors.onAccent, enabled = name.isNotBlank(), modifier = Modifier.weight(1f)) {
+                SheetButton(stringResource(confirm), colors.accent, colors.onAccent, enabled = name.isNotBlank(), modifier = Modifier.weight(1f)) {
                     val edited = stack.copy(
                         name = name.trim(),
                         fromLanguage = fromLanguage,
@@ -302,7 +361,7 @@ fun StackSettingsSheet(
                         practiceSides = practice,
                         reminder = reminderStored,
                     )
-                    close { onSave(edited) }
+                    close { onConfirm(edited) }
                 }
             }
         }
@@ -638,6 +697,47 @@ private fun ActionsCard(
         ActionRow(Icons.Outlined.RestartAlt, stringResource(R.string.reset_progress), colors.text, onResetProgress)
         Divider(tokens)
         ActionRow(Icons.Outlined.Delete, stringResource(R.string.delete_stack), colors.danger, onDelete)
+    }
+}
+
+/** A whole stack from an Anki package: the import, and whether it keeps the learning progress. */
+@Composable
+private fun AnkiCard(
+    resetProgress: Boolean,
+    onResetProgressChange: (Boolean) -> Unit,
+    colors: StackListColors,
+    tokens: SheetColors,
+    onImport: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.card),
+    ) {
+        ActionRow(Icons.Outlined.FileOpen, stringResource(R.string.import_from_anki), tokens.accentText, onImport)
+        Divider(tokens)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .toggleable(value = resetProgress, role = Role.Checkbox, onValueChange = onResetProgressChange)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            val shape = RoundedCornerShape(6.dp)
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(shape)
+                    .then(if (resetProgress) Modifier.background(colors.accent) else Modifier.border(2.dp, tokens.faint, shape)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (resetProgress) Icon(Icons.Filled.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(16.dp))
+            }
+            Text(stringResource(R.string.anki_reset_progress), color = colors.text, fontSize = 16.sp)
+        }
     }
 }
 
