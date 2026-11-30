@@ -208,4 +208,16 @@
     <string name="swap_languages">Swap languages</string>
     <string name="delete_stack_title">Delete “%s”?</string>
     <string name="delete_stack_text">You can restore it from Deleted.</string>
+    <string name="language_recent">Recent</string>
+    <string name="language_all">All languages</string>
+    <plurals name="language_variants">
+        <item quantity="one">%d variant</item>
+        <item quantity="other">%d variants</item>
+    </plurals>
+    <string name="language_script">Script</string>
+    <string name="language_region">Region</string>
+    <string name="language_keyboard">Keyboard for this side</string>
+    <string name="language_add_keyboard">Add keyboard in system settings</string>
+    <string name="language_no_keyboard">No %s keyboard installed</string>
+    <string name="done">Done</string>
 </resources>

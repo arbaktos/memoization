@@ -11,7 +11,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -83,11 +82,14 @@ import com.example.android.memoization.data.model.PracticeSides
 import com.example.android.memoization.data.model.ReminderTimes
 import com.example.android.memoization.data.model.StackReminder
 import com.example.android.memoization.ui.composables.components.TimePickerDialog
-import com.example.android.memoization.ui.composables.dialog.ChooseLanguageDialog
+import com.example.android.memoization.ui.features.language.LanguagePickerSheet
+import com.example.android.memoization.ui.features.language.LanguageSide
 import com.example.android.memoization.ui.composables.dialog.FolderPickerDialog
 import com.example.android.memoization.ui.composables.dialog.StackDialogViewModel
 import com.example.android.memoization.ui.features.addnewpair.keyboardLocaleTag
+import com.example.android.memoization.ui.features.folderscreen.SheetColors
 import com.example.android.memoization.ui.features.folderscreen.StackListColors
+import com.example.android.memoization.ui.features.folderscreen.sheetColors
 import com.example.android.memoization.ui.features.folderscreen.stackListColors
 import com.example.android.memoization.ui.features.language.LanguagesViewModel
 import com.example.android.memoization.ui.features.settings.labelRes
@@ -117,7 +119,7 @@ fun StackSettingsSheet(
     settings: StackDialogViewModel = hiltViewModel(),
 ) {
     val colors = stackListColors()
-    val tokens = sheetTokens()
+    val tokens = sheetColors()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     // Animates the sheet away before it leaves the composition, as a swipe would.
@@ -128,6 +130,8 @@ fun StackSettingsSheet(
     var name by rememberSaveable { mutableStateOf(stack.name) }
     var fromLanguage by rememberSaveable { mutableStateOf(stack.fromLanguage) }
     var toLanguage by rememberSaveable { mutableStateOf(stack.toLanguage) }
+    var fromKeyboard by rememberSaveable { mutableStateOf(stack.fromKeyboard) }
+    var toKeyboard by rememberSaveable { mutableStateOf(stack.toKeyboard) }
     var folderId by rememberSaveable { mutableStateOf(stack.folderId) }
     // The stack's own Practice sides by name; null follows the library's.
     var practice by rememberSaveable { mutableStateOf(stack.practiceSides) }
@@ -194,6 +198,9 @@ fun StackSettingsSheet(
                                     val from = fromLanguage
                                     fromLanguage = toLanguage
                                     toLanguage = from
+                                    val keyboard = fromKeyboard
+                                    fromKeyboard = toKeyboard
+                                    toKeyboard = keyboard
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -289,6 +296,8 @@ fun StackSettingsSheet(
                         name = name.trim(),
                         fromLanguage = fromLanguage,
                         toLanguage = toLanguage,
+                        fromKeyboard = fromKeyboard,
+                        toKeyboard = toKeyboard,
                         folderId = folderId,
                         practiceSides = practice,
                         reminder = reminderStored,
@@ -300,16 +309,17 @@ fun StackSettingsSheet(
     }
 
     pickerFor?.let { side ->
-        ChooseLanguageDialog(
-            title = stringResource(if (side == Side.From) R.string.label_from_language else R.string.label_to_language),
-            onLanguagePicked = { language ->
+        LanguagePickerSheet(
+            side = if (side == Side.From) LanguageSide.From else LanguageSide.To,
+            code = if (side == Side.From) fromLanguage else toLanguage,
+            keyboard = if (side == Side.From) fromKeyboard else toKeyboard,
+            onPicked = { code, keyboard ->
                 when (side) {
-                    Side.From -> fromLanguage = language.full_code
-                    Side.To -> toLanguage = language.full_code
+                    Side.From -> { fromLanguage = code; fromKeyboard = keyboard }
+                    Side.To -> { toLanguage = code; toKeyboard = keyboard }
                 }
-                pickerFor = null
             },
-            onDismissRequest = { pickerFor = null },
+            onDismiss = { pickerFor = null },
         )
     }
     if (pickingFolder) {
@@ -323,49 +333,6 @@ fun StackSettingsSheet(
 }
 
 private enum class Side { From, To }
-
-/** Colors only this sheet uses, from the handoff's table; the rest come from [StackListColors]. */
-private data class SheetTokens(
-    val scrim: Color,
-    val handle: Color,
-    val muted: Color,
-    val track: Color,
-    val selectedSegment: Color,
-    val segmentShadow: Color,
-    val chipText: Color,
-    val divider: Color,
-    val swap: Color,
-    val cancelFill: Color,
-)
-
-@Composable
-private fun sheetTokens(dark: Boolean = isSystemInDarkTheme()): SheetTokens = if (dark) {
-    SheetTokens(
-        scrim = Color.Black.copy(alpha = 0.65f),
-        handle = Color(0xFF55555C),
-        muted = Color(0xFF8D8D95),
-        track = Color(0xFF2A2A2E),
-        selectedSegment = Color(0xFF4A4A52),
-        segmentShadow = Color.Transparent,
-        chipText = Color(0xFFCFCFD4),
-        divider = Color(0xFF3F3F46),
-        swap = Color(0xFF3DB3A6),
-        cancelFill = Color(0xFF424248),
-    )
-} else {
-    SheetTokens(
-        scrim = Color(0xFF14141E).copy(alpha = 0.4f),
-        handle = Color(0xFFC9C9C5),
-        muted = Color(0xFF7A7A82),
-        track = Color(0xFFF0F0EC),
-        selectedSegment = Color(0xFFFFFFFF),
-        segmentShadow = Color(0xFF14141E).copy(alpha = 0.12f),
-        chipText = Color(0xFF3A3A40),
-        divider = Color(0xFFECECE8),
-        swap = Color(0xFF1F8E83),
-        cancelFill = Color(0xFFE6E6E2),
-    )
-}
 
 @Composable
 private fun Section(title: String, colors: StackListColors, gap: androidx.compose.ui.unit.Dp = 8.dp, content: @Composable () -> Unit) {
@@ -424,7 +391,7 @@ private fun RowScope.LanguagePlate(
     code: String?,
     apiName: (String) -> String,
     colors: StackListColors,
-    tokens: SheetTokens,
+    tokens: SheetColors,
     onClick: () -> Unit,
 ) {
     val (language, detail) = code?.let { languageParts(it, apiName(it)) } ?: (null to null)
@@ -461,7 +428,7 @@ internal fun languageParts(code: String, fallback: String, inLocale: Locale = Lo
 @Composable
 private fun Chip(label: String, selected: Boolean, colors: StackListColors, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
-    val tokens = sheetTokens()
+    val tokens = sheetColors()
     Box(
         modifier = Modifier
             .height(40.dp)
@@ -481,7 +448,7 @@ private fun Chip(label: String, selected: Boolean, colors: StackListColors, onCl
 }
 
 @Composable
-private fun Segmented(tokens: SheetTokens, content: @Composable RowScope.() -> Unit) {
+private fun Segmented(tokens: SheetColors, content: @Composable RowScope.() -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -493,7 +460,7 @@ private fun Segmented(tokens: SheetTokens, content: @Composable RowScope.() -> U
 }
 
 @Composable
-private fun RowScope.Segment(label: String, selected: Boolean, colors: StackListColors, tokens: SheetTokens, onClick: () -> Unit) {
+private fun RowScope.Segment(label: String, selected: Boolean, colors: StackListColors, tokens: SheetColors, onClick: () -> Unit) {
     val shape = RoundedCornerShape(11.dp)
     Box(
         modifier = Modifier
@@ -525,7 +492,7 @@ private fun RowScope.Segment(label: String, selected: Boolean, colors: StackList
 private fun ScheduleCard(
     times: ReminderTimes,
     colors: StackListColors,
-    tokens: SheetTokens,
+    tokens: SheetColors,
     onChange: (ReminderTimes) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -592,7 +559,7 @@ private fun ScheduleCard(
 }
 
 @Composable
-private fun Stepper(value: Int, range: IntRange, colors: StackListColors, tokens: SheetTokens, onChange: (Int) -> Unit) {
+private fun Stepper(value: Int, range: IntRange, colors: StackListColors, tokens: SheetColors, onChange: (Int) -> Unit) {
     Row(
         modifier = Modifier
             .background(tokens.track, RoundedCornerShape(14.dp))
@@ -614,7 +581,7 @@ private fun Stepper(value: Int, range: IntRange, colors: StackListColors, tokens
 }
 
 @Composable
-private fun StepButton(icon: ImageVector, description: Int, enabled: Boolean, tokens: SheetTokens, onClick: () -> Unit) {
+private fun StepButton(icon: ImageVector, description: Int, enabled: Boolean, tokens: SheetColors, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(36.dp)
@@ -629,7 +596,7 @@ private fun StepButton(icon: ImageVector, description: Int, enabled: Boolean, to
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeChip(hour: Int, minute: Int, colors: StackListColors, tokens: SheetTokens, onPicked: (Int, Int) -> Unit) {
+private fun TimeChip(hour: Int, minute: Int, colors: StackListColors, tokens: SheetColors, onPicked: (Int, Int) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier
@@ -655,7 +622,7 @@ private fun TimeChip(hour: Int, minute: Int, colors: StackListColors, tokens: Sh
 private fun ActionsCard(
     pinned: Boolean,
     colors: StackListColors,
-    tokens: SheetTokens,
+    tokens: SheetColors,
     onPin: () -> Unit,
     onResetProgress: () -> Unit,
     onDelete: () -> Unit,
@@ -691,7 +658,7 @@ private fun ActionRow(icon: ImageVector, label: String, color: Color, onClick: (
 }
 
 @Composable
-private fun Divider(tokens: SheetTokens) {
+private fun Divider(tokens: SheetColors) {
     Spacer(
         Modifier
             .padding(horizontal = 16.dp)

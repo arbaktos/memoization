@@ -224,4 +224,18 @@
     <string name="swap_languages">Поменять языки местами</string>
     <string name="delete_stack_title">Удалить «%s»?</string>
     <string name="delete_stack_text">Его можно будет восстановить из раздела «Удалённые».</string>
+    <string name="language_recent">Недавние</string>
+    <string name="language_all">Все языки</string>
+    <plurals name="language_variants">
+        <item quantity="one">%d вариант</item>
+        <item quantity="few">%d варианта</item>
+        <item quantity="many">%d вариантов</item>
+        <item quantity="other">%d варианта</item>
+    </plurals>
+    <string name="language_script">Письмо</string>
+    <string name="language_region">Регион</string>
+    <string name="language_keyboard">Клавиатура для этой стороны</string>
+    <string name="language_add_keyboard">Добавить клавиатуру в настройках системы</string>
+    <string name="language_no_keyboard">Клавиатура «%s» не установлена</string>
+    <string name="done">Готово</string>
 </resources>

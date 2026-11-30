@@ -20,6 +20,7 @@ import com.example.android.memoization.utils.NO_STACK_ID
 import com.example.android.memoization.utils.NO_FOLDER_ID
 import com.example.android.memoization.data.model.MemoFolder
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import com.example.android.memoization.data.repository.FolderRepository
 import com.example.android.memoization.utils.TO_LANGUAGE
 import com.example.android.memoization.utils.WORD
@@ -100,14 +101,12 @@ class AddNewPairViewModel @Inject constructor(
         val canTranslate: Boolean,
     )
 
-    val fieldLanguages: StateFlow<Languages> = languages.map { (from, to) -> languagesOf(from, to) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, languages.value.let { (f, t) -> languagesOf(f, t) })
-
-    private fun languagesOf(from: String?, to: String?) = Languages(
+    private fun languagesOf(from: String?, to: String?, keyboards: Pair<String?, String?> = null to null) = Languages(
         wordLabel = languageLabel(from),
         meaningLabel = languageLabel(to),
-        wordKeyboard = keyboardLocaleTag(from),
-        meaningKeyboard = keyboardLocaleTag(to),
+        // The layout picked for the side in the stack's settings, else the side's language.
+        wordKeyboard = keyboards.first ?: keyboardLocaleTag(from),
+        meaningKeyboard = keyboards.second ?: keyboardLocaleTag(to),
         canTranslate = !from.isNullOrBlank() && !to.isNullOrBlank(),
     )
 
@@ -189,10 +188,19 @@ class AddNewPairViewModel @Inject constructor(
         languages.value = choice.fromLanguage to choice.toLanguage
     }
 
-    val stackName: StateFlow<String?> = stackId.filterNotNull()
+    private val stack = stackId.filterNotNull()
         .flatMapLatest { getStackUseCase(it) }
-        .map { (it as? LoadingState.Collected)?.content?.name }
+        .map { (it as? LoadingState.Collected)?.content }
+
+    val stackName: StateFlow<String?> = stack.map { it?.name }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Each side's keyboard layout, if the stack's settings picked one. */
+    private val keyboards: Flow<Pair<String?, String?>> = stack.map { (it?.fromKeyboard to it?.toKeyboard) }
+        .onStart { emit(null to null) }
+
+    val fieldLanguages: StateFlow<Languages> = combine(languages, keyboards) { (from, to), keyboards -> languagesOf(from, to, keyboards) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, languages.value.let { (f, t) -> languagesOf(f, t) })
 
     init {
         if (currentWpId == null && stackId.value == null && !picksStack) {
