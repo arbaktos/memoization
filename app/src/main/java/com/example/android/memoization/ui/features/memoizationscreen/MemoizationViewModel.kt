@@ -7,7 +7,11 @@ import com.example.android.memoization.data.model.MemoStack
 import com.example.android.memoization.data.repository.LearningSettingsRepository
 import com.example.android.memoization.data.repository.ReviewLogRepository
 import com.example.android.memoization.data.repository.SideRepository
+import com.example.android.memoization.data.repository.FolderRepository
 import com.example.android.memoization.data.repository.StackRepository
+import com.example.android.memoization.domain.session.Stamina
+import com.example.android.memoization.domain.session.folderSessionSides
+import com.example.android.memoization.utils.NO_FOLDER_ID
 import com.example.android.memoization.di.ApplicationScope
 import com.example.android.memoization.domain.scheduler.Rating
 import com.example.android.memoization.domain.session.MemorizationSession
@@ -35,6 +39,7 @@ class MemoizationViewModel @Inject constructor(
     private val sideRepository: SideRepository,
     private val reviewLog: ReviewLogRepository,
     private val stackRepository: StackRepository,
+    private val folderRepository: FolderRepository,
     @ApplicationScope private val appScope: CoroutineScope,
     getStackUseCase: GetStackUseCase,
     learningSettings: LearningSettingsRepository,
@@ -42,6 +47,8 @@ class MemoizationViewModel @Inject constructor(
 
     private val stackId: Long = savedStateHandle.get<Long>(STACK_ID_ARG) ?: NO_STACK_ID_PASSED
     private val ahead: Boolean = savedStateHandle.get<Boolean>(AHEAD_ARG) ?: false
+    /** Set when the session studies a whole folder; see MemorizationDestination. */
+    private val folderId: Long? = savedStateHandle.get<Long>(FOLDER_ID_ARG)?.takeIf { it != NO_FOLDER_ID }
 
     private var session: MemorizationSession? = null
 
@@ -90,18 +97,26 @@ class MemoizationViewModel @Inject constructor(
         viewModelScope.launch {
             // One snapshot: the session owns the queue from here on, so the database
             // re-emitting after each rating must not reshuffle or shrink it.
-            val stack = getStackUseCase(stackId)
-                .filterIsInstance<LoadingState.Collected<MemoStack>>()
-                .first()
-                .content
-            val practice = stack.practice(learningSettings.practiceSides.first())
-            val batch = if (ahead) stack.aheadSessionSides(practice) else stack.dueSessionSides(practice)
+            val library = learningSettings.practiceSides.first()
+            val (batch, offerStopFrom) = if (folderId != null) {
+                val folder = folderRepository.folder(folderId).first()
+                val stacks = folder?.allStacks.orEmpty()
+                stacks.folderSessionSides(library, ahead) to (folder?.stamina ?: Stamina()).offerFrom
+            } else {
+                val stack = getStackUseCase(stackId)
+                    .filterIsInstance<LoadingState.Collected<MemoStack>>()
+                    .first()
+                    .content
+                val practice = stack.practice(library)
+                val sides = if (ahead) stack.aheadSessionSides(practice) else stack.dueSessionSides(practice)
+                sides to stack.stamina.offerFrom
+            }
             val now = System.currentTimeMillis()
             // The session row is written before the first side is shown, so every answer has
             // a session to belong to; an empty sitting is recorded too, and finished at once.
-            sessionId = reviewLog.startSession(stackId, batch.size, now)
+            sessionId = reviewLog.startSession(stackId, batch.size, now, folderId)
             shownAt = now
-            val started = MemorizationSession(batch, offerStopFrom = stack.stamina.offerFrom)
+            val started = MemorizationSession(batch, offerStopFrom = offerStopFrom)
                 .also { session = it; _state.value = faceUp(it.state()) }
             if (batch.isEmpty()) reviewLog.finishSession(sessionId, SessionEnding.DRAINED, started.state(), now)
         }
@@ -178,7 +193,8 @@ class MemoizationViewModel @Inject constructor(
         val stopped = s.stop()
         viewModelScope.launch {
             reviewLog.finishSession(id, SessionEnding.ENOUGH, stopped, now)
-            stackRepository.recordStoppedAt(stackId, answered)
+            if (folderId != null) folderRepository.recordStoppedAt(folderId, answered)
+            else stackRepository.recordStoppedAt(stackId, answered)
         }
         _state.value = faceUp(stopped)
     }
@@ -218,6 +234,8 @@ class MemoizationViewModel @Inject constructor(
         private const val STACK_ID_ARG = "id"
         // Matches MemorizationDestination.ahead
         private const val AHEAD_ARG = "ahead"
+        // Matches MemorizationDestination.folderId
+        private const val FOLDER_ID_ARG = "folderId"
         private const val NO_STACK_ID_PASSED = -1L
     }
 }

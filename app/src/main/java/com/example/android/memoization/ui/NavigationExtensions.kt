@@ -1,6 +1,7 @@
 package com.example.android.memoization.ui
 
 import androidx.navigation.NavController
+import com.example.android.memoization.utils.NO_STACK_ID
 
 fun NavController.navigateToStackScreen(stackId: Long) {
     navigate(route = StackDestination(id = stackId))
@@ -14,8 +15,9 @@ fun NavController.navigateToNewPair(
     stackId: Long,
     fromLanguage: String?,
     toLanguage: String?,
+    folderId: Long = com.example.android.memoization.utils.NO_FOLDER_ID,
 ) {
-    navigate(route = NewPairDestination(stackId, fromLanguage, toLanguage))
+    navigate(route = NewPairDestination(stackId, fromLanguage, toLanguage, folderId = folderId))
 }
 
 /**
@@ -43,4 +45,13 @@ fun NavController.navigateToEditPair(
 
 fun NavController.navigateToMemorization(stackId: Long, ahead: Boolean = false) {
     navigate(route = MemorizationDestination(stackId, ahead))
+}
+
+/** Every stack in the folder, in one session. */
+fun NavController.navigateToFolderMemorization(folderId: Long, ahead: Boolean = false) {
+    navigate(route = MemorizationDestination(NO_STACK_ID, ahead, folderId))
+}
+
+fun NavController.navigateToStackFolder(folderId: Long) {
+    navigate(route = StackFolderDestination(folderId))
 }

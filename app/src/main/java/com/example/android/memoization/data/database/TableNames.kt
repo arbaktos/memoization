@@ -10,4 +10,5 @@ object TableNames {
     const val ANKI_NOTE_TABLE = "anki_note_table"
     const val ANKI_CARD_TABLE = "anki_card_table"
     const val ANKI_REVLOG_TABLE = "anki_revlog_table"
+    const val FOLDER_TABLE = "folder_table"
 }

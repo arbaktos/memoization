@@ -56,18 +56,39 @@ fun MemoStack.aheadSessionSides(
     scheduler: Fsrs = Fsrs(zone = zone),
 ): List<SessionSide> = sessionSides(now, random, scheduler) { it.activeSides(practice, now, zone) }
 
+/**
+ * A whole folder in one session: the sides of all its stacks in one queue, in the same order as
+ * a stack's own - the most forgotten first, whichever stack they come from. Each stack's sides
+ * are the ones its own Practice sides choose, the library's [libraryPractice] for a stack that
+ * has not chosen. [ahead] takes every practised side, as "Study anyway" does for one stack.
+ */
+fun List<MemoStack>.folderSessionSides(
+    libraryPractice: PracticeSides,
+    ahead: Boolean,
+    now: Long = System.currentTimeMillis(),
+    zone: TimeZone = TimeZone.getDefault(),
+    random: Random = Random.Default,
+    scheduler: Fsrs = Fsrs(zone = zone),
+): List<SessionSide> = flatMap { stack ->
+    val practice = stack.practice(libraryPractice)
+    stack.words.flatMap { pair ->
+        val sides = if (ahead) pair.activeSides(practice, now, zone) else pair.dueSides(practice, now, zone)
+        sides.map { pair.sessionSide(it) }
+    }
+}.inQueueOrder(now, random, scheduler)
+
 private fun MemoStack.sessionSides(
     now: Long,
     random: Random,
     scheduler: Fsrs,
     sidesOf: (WordPair) -> List<Side>,
 ): List<SessionSide> =
-    words.flatMap { pair ->
-        sidesOf(pair).map { side ->
-            SessionSide(side = side, front = pair.front(side.shown), back = pair.back(side.shown))
-        }
-    }
-        .shuffled(random)
+    words.flatMap { pair -> sidesOf(pair).map { pair.sessionSide(it) } }.inQueueOrder(now, random, scheduler)
+
+private fun WordPair.sessionSide(side: Side) = SessionSide(side = side, front = front(side.shown), back = back(side.shown))
+
+private fun List<SessionSide>.inQueueOrder(now: Long, random: Random, scheduler: Fsrs): List<SessionSide> =
+    shuffled(random)
         .sortedWith(
             compareBy<SessionSide, Double?>(nullsLast()) { scheduler.retrievability(it.side, now) }
                 .thenBy(nullsLast()) { it.side.stability }

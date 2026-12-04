@@ -19,6 +19,13 @@ import com.example.android.memoization.data.model.MemoStack
 import com.example.android.memoization.data.model.PracticeSides
 import com.example.android.memoization.data.repository.LearningSettingsRepository
 import com.example.android.memoization.data.repository.StackRepository
+import com.example.android.memoization.data.repository.FolderRepository
+import com.example.android.memoization.data.model.Library
+import com.example.android.memoization.data.model.MemoFolder
+import com.example.android.memoization.ui.navigateToFolderMemorization
+import com.example.android.memoization.ui.navigateToStackFolder
+import com.example.android.memoization.utils.NO_STACK_ID
+import kotlinx.coroutines.flow.catch
 import com.example.android.memoization.domain.usecases.GetStacksWithWordsUseCase
 import com.example.android.memoization.domain.usecases.UpdateStackUseCase
 import com.example.android.memoization.ui.features.BaseViewModel
@@ -46,7 +53,8 @@ class FolderViewModel @Inject constructor(
     val updateStackUseCase: UpdateStackUseCase,
     learningSettings: LearningSettingsRepository,
     private val ankiImporter: AnkiImporter,
-) : BaseViewModel<LoadingState<List<MemoStack>>>() {
+    private val folderRepository: FolderRepository,
+) : BaseViewModel<LoadingState<Library>>() {
 
     val practiceSides = learningSettings.practiceSides.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(STOP_COLLECTING_AFTER_MS), PracticeSides.DEFAULT
@@ -57,8 +65,9 @@ class FolderViewModel @Inject constructor(
 
     // Built once: collectAsState keys on the flow instance, so a new one per
     // recomposition would restart collection and recompose forever.
-    private val stacksWithWords: Flow<LoadingState<List<MemoStack>>> by lazy {
-        getStacksWithWordsUseCase()
+    private val library: Flow<LoadingState<Library>> by lazy {
+        folderRepository.library().map<Library, LoadingState<Library>> { LoadingState.Collected(it) }
+            .catch { emit(LoadingState.Error) }
     }
 
     fun updateStack(stack: MemoStack) {
@@ -108,10 +117,31 @@ class FolderViewModel @Inject constructor(
 
     fun unhideStack(stack: MemoStack) = unhideStack(stack.stackId)
 
-    /** The stacks the learner deleted, the latest first: the list's Deleted section. */
-    val deletedStacks: StateFlow<List<MemoStack>> = stackRepository.getStacksWithWords()
-        .map { stacks -> stacks.map { it.toMemoStack() }.filter { it.deletedAt != null }.sortedByDescending { it.deletedAt } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_COLLECTING_AFTER_MS), emptyList())
+    fun createFolder(name: String) {
+        viewModelScope.launch { folderRepository.createFolder(name.trim()) }
+    }
+
+    /** Deleting a folder hides it; its stacks stand in the root until it is restored. */
+    fun setFolderDeleted(folder: MemoFolder, deleted: Boolean) {
+        viewModelScope.launch { folderRepository.setDeleted(folder.folderId, deleted) }
+    }
+
+    fun onPinFolder(folder: MemoFolder) {
+        viewModelScope.launch { folderRepository.setPinned(folder.folderId, folder.pinnedTime == null) }
+    }
+
+    fun onOpenFolder(navController: NavController, folder: MemoFolder) {
+        navController.navigateToStackFolder(folder.folderId)
+    }
+
+    fun onStudyFolder(navController: NavController, folder: MemoFolder, ahead: Boolean) {
+        navController.navigateToFolderMemorization(folder.folderId, ahead)
+    }
+
+    /** A new card with the stack still to be picked, on the card screen itself. */
+    fun onAddCard(navController: NavController) {
+        navController.navigateToNewPair(stackId = NO_STACK_ID, fromLanguage = null, toLanguage = null)
+    }
 
     /** A stack deleted from its own screen, handed back here so the list can offer the undo. */
     val hiddenFromStackScreen: StateFlow<Long?> = savedStateHandle.getStateFlow(HIDDEN_STACK_ID, null)
@@ -146,8 +176,8 @@ class FolderViewModel @Inject constructor(
         )
     }
 
-    override fun getDataToDisplay(): Flow<LoadingState<List<MemoStack>>> {
-        return stacksWithWords
+    override fun getDataToDisplay(): Flow<LoadingState<Library>> {
+        return library
     }
 
     /** Study: what is due, or - with nothing due - every practised side ahead of time. */

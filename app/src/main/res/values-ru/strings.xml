@@ -190,4 +190,26 @@
     <string name="reminder_off">Выключены</string>
     <string name="reminder_own">Своё расписание</string>
     <string name="reminder_library_off">выключены</string>
+    <string name="folder">Папка</string>
+    <string name="no_folder">Без папки</string>
+    <string name="study_all">Учить всё</string>
+    <string name="add_stack">Колода</string>
+    <string name="add_card">Карточка</string>
+    <string name="new_folder_name">Название новой папки</string>
+    <string name="rename_folder">Переименовать папку</string>
+    <string name="delete_folder">Удалить папку</string>
+    <string name="folder_menu">Меню папки</string>
+    <string name="folder_empty">Здесь пока нет колод. Добавьте колоду через +, или перенесите сюда существующую в её настройках.</string>
+    <string name="back">Назад</string>
+    <string name="choose_stack">Выберите колоду</string>
+    <string name="stack_label">Колода</string>
+    <plurals name="folder_stack_count">
+        <item quantity="one">%d колода</item>
+        <item quantity="few">%d колоды</item>
+        <item quantity="many">%d колод</item>
+        <item quantity="other">%d колоды</item>
+    </plurals>
+    <string name="add_menu_folder">Папка</string>
+    <string name="folder_own_words">Слова в папке · %d</string>
+    <string name="in_folder_itself">%s · в саму папку</string>
 </resources>

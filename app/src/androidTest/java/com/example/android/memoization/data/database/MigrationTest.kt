@@ -382,6 +382,53 @@ class MigrationTest {
     }
 
     @Test
+    fun migration10To11_putsNestedAnkiDecksIntoFoldersAndTouchesNothingElse() {
+        helper.createDatabase(testDb, 10).use { db ->
+            fun stack(id: Long, name: String) = db.insert("stack_entity_table", 0, ContentValues().apply {
+                put("stackId", id); put("name", name); put("numRep", 0); put("hasWords", 1); put("isVisible", 1)
+                put("tiredSessions", 0); put("tiredAnswersSum", 0)
+            })
+            fun pair(id: Long, stackId: Long) = db.insert("wordpair_entity_table", 0, ContentValues().apply {
+                put("wordPairId", id); put("parentStackId", stackId); put("word1", "w$id"); put("isVisible", 1)
+            })
+            fun note(id: Long, deck: String, pairId: Long) = db.insert("anki_note_table", 0, ContentValues().apply {
+                put("guid", "g$id"); put("ankiNoteId", id); put("noteType", "Basic"); put("noteTypeKind", 0)
+                put("fieldNames", "[]"); put("fields", "[]"); put("tags", ""); put("deckName", deck)
+                put("wordPairId", pairId); put("importedAt", 0)
+            })
+            stack(1, "Испанский"); stack(2, "Испанский · Глаголы"); stack(3, "Мои глаголы"); stack(4, "Сербский")
+            stack(5, "Своя")
+            pair(1, 1); pair(2, 2); pair(3, 3); pair(4, 4); pair(5, 5)
+            note(1, "Испанский", 1); note(2, "Испанский::Глаголы", 2)
+            // Renamed by the learner after the import: moved, but the name is theirs.
+            note(3, "Испанский::Мои", 3)
+            note(4, "Сербский", 4)
+        }
+
+        val db = helper.runMigrationsAndValidate(testDb, 11, true, MIGRATION_10_11)
+
+        db.query("SELECT folderId, name FROM folder_table").use {
+            assertEquals(1, it.count); it.moveToFirst(); assertEquals("Испанский", it.getString(1))
+        }
+        db.query("SELECT stackId FROM stack_entity_table WHERE folderOwn = 1").use {
+            // The deck "Испанский" itself: its cards are the folder's own words.
+            assertEquals(1, it.count); it.moveToFirst(); assertEquals(1L, it.getLong(0))
+        }
+        db.query("SELECT stackId, name, folderId FROM stack_entity_table ORDER BY stackId").use {
+            val rows = generateSequence { if (it.moveToNext()) Triple(it.getLong(0), it.getString(1), if (it.isNull(2)) null else it.getLong(2)) else null }.toList()
+            val folder = rows.first().third
+            assertEquals(
+                listOf(
+                    Triple(1L, "Испанский", folder), Triple(2L, "Глаголы", folder), Triple(3L, "Мои глаголы", folder),
+                    Triple(4L, "Сербский", null), Triple(5L, "Своя", null),
+                ),
+                rows,
+            )
+        }
+        db.query("SELECT COUNT(*) FROM wordpair_entity_table").use { it.moveToFirst(); assertEquals(5, it.getInt(0)) }
+    }
+
+    @Test
     fun deletingHidesAndNotesWhenAndRestoringBringsItBack() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(
             InstrumentationRegistry.getInstrumentation().targetContext,

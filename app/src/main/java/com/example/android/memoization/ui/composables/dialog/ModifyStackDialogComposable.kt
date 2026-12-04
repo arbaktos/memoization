@@ -49,10 +49,13 @@ fun AddStackDialog(
     stack: MemoStack? = null,
     onDismiss: () -> Unit,
     onImportFromAnki: ((AnkiImportOptions) -> Unit)? = null,
+    /** The folder a new stack starts in: the one it is added from, or none from the library. */
+    folderId: Long? = null,
 ) {
     ModifyStackDialog(
         onDismiss = onDismiss,
-        stack = stack,
+        // A new stack is made from this blank one, so it starts in the folder.
+        stack = stack ?: MemoStack(name = "", folderId = folderId),
         onConfirm = onStackAdded,
         modifier = modifier,
         onImportFromAnki = onImportFromAnki,
@@ -96,6 +99,9 @@ fun ModifyStackDialog(
     var reminderStored by rememberSaveable { mutableStateOf(stack?.reminder) }
     val reminder = StackReminder.fromStored(reminderStored)
     val libraryReminder by stackDialogViewModel.libraryReminder.collectAsStateWithLifecycle()
+    var folderId by rememberSaveable { mutableStateOf(stack?.folderId) }
+    var pickingFolder by remember { mutableStateOf(false) }
+    val folders by stackDialogViewModel.folders.collectAsStateWithLifecycle()
     var fromLanguage by rememberSaveable { mutableStateOf(stack?.fromLanguage) }
     var toLanguage by rememberSaveable { mutableStateOf(stack?.toLanguage) }
     var pickerFor by remember { mutableStateOf<LanguageSlot?>(null) }
@@ -116,6 +122,7 @@ fun ModifyStackDialog(
         onDismissRequest = onDismiss,
         onConfirm = {
             val edited = stack?.copy(
+                folderId = folderId,
                 name = text,
                 fromLanguage = fromLanguage,
                 toLanguage = toLanguage,
@@ -127,6 +134,7 @@ fun ModifyStackDialog(
                 toLanguage = toLanguage,
                 practiceSides = practice,
                 reminder = reminderStored,
+                folderId = folderId,
             )
             onConfirm(edited)
             onDismiss()
@@ -156,6 +164,13 @@ fun ModifyStackDialog(
             label = stringResource(R.string.label_to_language),
             value = nameOf(toLanguage),
             onClick = { pickerFor = LanguageSlot.To }
+        )
+
+        // Where the stack lives: a folder, or the library's root.
+        LanguageRow(
+            label = stringResource(R.string.folder),
+            value = folders.firstOrNull { it.folderId == folderId }?.name ?: stringResource(R.string.no_folder),
+            onClick = { pickingFolder = true }
         )
 
         Text(
@@ -237,6 +252,15 @@ fun ModifyStackDialog(
         }
     }
 
+    if (pickingFolder) {
+        FolderPickerDialog(
+            folders = folders.map { it.folderId to it.name },
+            selected = folderId,
+            onPicked = { folderId = it; pickingFolder = false },
+            onDismiss = { pickingFolder = false },
+        )
+    }
+
     pickerFor?.let { slot ->
         ChooseLanguageDialog(
             title = stringResource(
@@ -287,5 +311,26 @@ private fun LanguageRow(label: String, value: String?, onClick: () -> Unit) {
             text = value ?: stringResource(R.string.choose_language),
             color = if (value == null) Color.Gray else MaterialTheme.colors.primary
         )
+    }
+}
+
+/** The folders a stack can go into, and the library's root, as one choice. */
+@Composable
+private fun FolderPickerDialog(
+    folders: List<Pair<Long, String>>,
+    selected: Long?,
+    onPicked: (Long?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    PlainDialog(onDismissRequest = onDismiss) {
+        Text(text = stringResource(R.string.folder), modifier = Modifier.padding(bottom = 8.dp))
+        PracticeChoice(
+            label = stringResource(R.string.no_folder),
+            selected = selected == null,
+            onClick = { onPicked(null) }
+        )
+        folders.forEach { (id, name) ->
+            PracticeChoice(label = name, selected = selected == id, onClick = { onPicked(id) })
+        }
     }
 }
