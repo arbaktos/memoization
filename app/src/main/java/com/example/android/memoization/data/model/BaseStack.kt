@@ -33,4 +33,11 @@ interface BaseStack {
      * stacks, kept in this stack so they schedule like any other. Never shown as a stack.
      */
     val folderOwn: Boolean
+    /**
+     * The keyboard layout picked for the word side, as a language tag the field hints its
+     * keyboard with ("sr-Latn"); null hints the side's language itself. See KeyboardChoice.
+     */
+    val fromKeyboard: String?
+    /** As [fromKeyboard], for the meaning side. */
+    val toKeyboard: String?
 }

@@ -212,4 +212,31 @@
     <string name="add_menu_folder">Папка</string>
     <string name="folder_own_words">Слова в папке · %d</string>
     <string name="in_folder_itself">%s · в саму папку</string>
+    <string name="stack_settings">Настройки стека</string>
+    <string name="stack_settings_name">Название</string>
+    <string name="stack_settings_languages">Языки</string>
+    <string name="stack_settings_default">По умолчанию · %s</string>
+    <string name="stack_settings_own">Своё</string>
+    <string name="stack_settings_times_per_day">Раз в день</string>
+    <string name="stack_settings_at">Время</string>
+    <string name="stack_settings_fewer">Меньше</string>
+    <string name="stack_settings_more">Больше</string>
+    <string name="swap_languages">Поменять языки местами</string>
+    <string name="delete_stack_title">Удалить «%s»?</string>
+    <string name="delete_stack_text">Его можно будет восстановить из раздела «Удалённые».</string>
+    <string name="language_recent">Недавние</string>
+    <string name="language_all">Все языки</string>
+    <plurals name="language_variants">
+        <item quantity="one">%d вариант</item>
+        <item quantity="few">%d варианта</item>
+        <item quantity="many">%d вариантов</item>
+        <item quantity="other">%d варианта</item>
+    </plurals>
+    <string name="language_script">Письмо</string>
+    <string name="language_region">Регион</string>
+    <string name="language_keyboard">Клавиатура для этой стороны</string>
+    <string name="language_add_keyboard">Добавить клавиатуру в настройках системы</string>
+    <string name="language_no_keyboard">Клавиатура «%s» не установлена</string>
+    <string name="done">Готово</string>
+    <string name="create">Создать</string>
 </resources>

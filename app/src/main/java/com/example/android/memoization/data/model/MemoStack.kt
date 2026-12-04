@@ -18,6 +18,8 @@ data class MemoStack(
     override val reminder: String? = null,
     override val folderId: Long? = null,
     override val folderOwn: Boolean = false,
+    override val fromKeyboard: String? = null,
+    override val toKeyboard: String? = null,
 ) : BaseStack, DismissableItem {
 
     /** The stack's own choice, if it has made one; a name no longer known counts as none. */

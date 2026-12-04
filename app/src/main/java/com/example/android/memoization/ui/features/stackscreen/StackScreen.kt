@@ -94,7 +94,6 @@ import com.example.android.memoization.extensions.checkLength
 import com.example.android.memoization.ui.composables.components.SwipeToReveal
 import com.example.android.memoization.ui.composables.components.DeletedRow
 import com.example.android.memoization.ui.composables.components.deletedSection
-import com.example.android.memoization.ui.composables.dialog.EditStackDialog
 import com.example.android.memoization.ui.features.folderscreen.TDEBUG
 import com.example.android.memoization.ui.icons.ClickableVectorIcon
 import com.example.android.memoization.ui.navigateToMemorization
@@ -162,6 +161,8 @@ fun StackScreen(
     val pickedCount = selected?.size ?: 0
     // The stack whose progress the learner asked to reset, while the question is open.
     var resetting by remember { mutableStateOf<MemoStack?>(null) }
+    // The stack the learner asked to delete, while the question is open.
+    var deleting by remember { mutableStateOf<MemoStack?>(null) }
     if (confirmDelete && pickedCount > 0) {
         DeleteWordsDialog(
             count = pickedCount,
@@ -231,16 +232,7 @@ fun StackScreen(
         onEditStack = { viewModel.showEditStackDialog(true) },
         onDismissDialog = { viewModel.showEditStackDialog(false) },
         onPinStack = viewModel::togglePin,
-        onDeleteStack = { stack ->
-            viewModel.hideStack {
-                // The list offers the undo, as it does after a swipe.
-                navController.previousBackStackEntry?.savedStateHandle?.apply {
-                    set(FolderViewModel.HIDDEN_STACK_NAME, stack.name)
-                    set(FolderViewModel.HIDDEN_STACK_ID, stack.stackId)
-                }
-                navController.popBackStack()
-            }
-        },
+        onDeleteStack = { deleting = it },
         searchQuery = searchQuery,
         onOpenSearch = viewModel::openSearch,
         onCloseSearch = viewModel::closeSearch,
@@ -249,6 +241,27 @@ fun StackScreen(
         onReviewDuplicates = viewModel::startDuplicatesReview,
         onResetProgress = { resetting = it },
     )
+
+    deleting?.let { stack ->
+        ConfirmDialog(
+            title = stringResource(R.string.delete_stack_title, stack.name),
+            text = stringResource(R.string.delete_stack_text),
+            confirm = stringResource(R.string.delete),
+            colors = stackListColors(),
+            onCancel = { deleting = null },
+            onConfirm = {
+                deleting = null
+                viewModel.hideStack {
+                    // The list offers the undo, as it does after a swipe.
+                    navController.previousBackStackEntry?.savedStateHandle?.apply {
+                        set(FolderViewModel.HIDDEN_STACK_NAME, stack.name)
+                        set(FolderViewModel.HIDDEN_STACK_ID, stack.stackId)
+                    }
+                    navController.popBackStack()
+                }
+            },
+        )
+    }
 
     resetting?.let { stack ->
         ConfirmDialog(
@@ -340,7 +353,7 @@ fun DisplayStackError() {
 }
 
 /**
- * The stack's name and size, search, and a menu for the rest: edit, pin, delete (design handoff
+ * The stack's name and size, search, and ⋮ for its settings sheet (design handoff
  * "Экран колоды", header from 8a).
  */
 @Composable
@@ -349,12 +362,8 @@ fun StackAppBar(
     colors: StackListColors,
     modifier: Modifier = Modifier,
     wordCount: Int? = null,
-    pinned: Boolean = false,
     onSearch: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
-    onPin: (() -> Unit)? = null,
-    onDelete: (() -> Unit)? = null,
-    onResetProgress: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -384,30 +393,10 @@ fun StackAppBar(
                 Icon(Icons.Filled.Search, stringResource(R.string.search_desc), tint = colors.icon)
             }
         }
-        if (onEdit != null && onPin != null && onDelete != null) {
-            var open by remember { mutableStateOf(false) }
-            Box {
-                IconButton(onClick = { open = true }) {
-                    Icon(Icons.Filled.MoreVert, stringResource(R.string.stack_menu), tint = colors.icon)
-                }
-                DropdownMenu(
-                    expanded = open,
-                    onDismissRequest = { open = false },
-                    shape = RoundedCornerShape(16.dp),
-                    containerColor = colors.menu,
-                ) {
-                    val item: @Composable (Int, Color, () -> Unit) -> Unit = { label, color, action ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(label), color = color, fontSize = 15.sp) },
-                            onClick = { open = false; action() },
-                            modifier = Modifier.height(44.dp),
-                        )
-                    }
-                    item(R.string.edit_stack_desc, colors.text, onEdit)
-                    item(if (pinned) R.string.unpin_stack else R.string.pin_stack, colors.text, onPin)
-                    if (onResetProgress != null) item(R.string.reset_progress, colors.text, onResetProgress)
-                    item(R.string.delete_stack, colors.danger, onDelete)
-                }
+        // The menu is the stack's settings sheet: pin, reset and delete live at its bottom.
+        if (onEdit != null) {
+            IconButton(onClick = onEdit) {
+                Icon(Icons.Filled.MoreVert, stringResource(R.string.stack_menu), tint = colors.icon)
             }
         }
     }
@@ -521,10 +510,13 @@ fun DisplayStack(
     }
 
     if (showDialog) {
-        EditStackDialog(
+        StackSettingsSheet(
             stack = currentStack,
-            onStackUpdated = updateStack,
-            onDismiss = onDismissDialog
+            onSave = updateStack,
+            onDismiss = onDismissDialog,
+            onPin = { onPinStack(currentStack) },
+            onResetProgress = { onResetProgress(currentStack) },
+            onDelete = { onDeleteStack(currentStack) },
         )
     }
 
@@ -551,12 +543,8 @@ fun DisplayStack(
                     stackName = currentStack.name,
                     colors = colors,
                     wordCount = currentStack.words.size,
-                    pinned = currentStack.pinnedTime != null,
                     onSearch = onOpenSearch,
                     onEdit = onEditStack,
-                    onPin = { onPinStack(currentStack) },
-                    onDelete = { onDeleteStack(currentStack) },
-                    onResetProgress = { onResetProgress(currentStack) },
                 )
             }
         },
