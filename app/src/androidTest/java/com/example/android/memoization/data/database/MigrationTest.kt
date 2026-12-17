@@ -429,6 +429,25 @@ class MigrationTest {
     }
 
     @Test
+    fun migration11To12_leavesEveryStackHintingItsLanguages() {
+        helper.createDatabase(testDb, 11).use { db ->
+            db.insert("stack_entity_table", 0, ContentValues().apply {
+                put("name", "Serbian"); put("numRep", 0); put("hasWords", 0); put("isVisible", 1)
+                put("tiredSessions", 0); put("tiredAnswersSum", 0); put("folderOwn", 0)
+                put("fromLanguage", "sr-Latn_RS"); put("toLanguage", "ru_RU")
+            })
+        }
+
+        val db = helper.runMigrationsAndValidate(testDb, 12, true, MIGRATION_11_12)
+
+        db.query("SELECT name, fromLanguage, toLanguage, fromKeyboard, toKeyboard FROM stack_entity_table").use {
+            it.moveToFirst()
+            assertEquals("Serbian", it.getString(0)); assertEquals("sr-Latn_RS", it.getString(1))
+            assertEquals("ru_RU", it.getString(2)); assertTrue(it.isNull(3)); assertTrue(it.isNull(4))
+        }
+    }
+
+    @Test
     fun deletingHidesAndNotesWhenAndRestoringBringsItBack() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(
             InstrumentationRegistry.getInstrumentation().targetContext,

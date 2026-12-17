@@ -27,6 +27,8 @@ data class StackEntity(
     override val folderId: Long? = null,
     @ColumnInfo(defaultValue = "0")
     override val folderOwn: Boolean = false,
+    override val fromKeyboard: String? = null,
+    override val toKeyboard: String? = null,
 ) : BaseStack {
 
     companion object {
@@ -47,6 +49,8 @@ data class StackEntity(
                 reminder = stack.reminder,
                 folderId = stack.folderId,
                 folderOwn = stack.folderOwn,
+                fromKeyboard = stack.fromKeyboard,
+                toKeyboard = stack.toKeyboard,
             )
         }
     }
